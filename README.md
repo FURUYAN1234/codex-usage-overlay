@@ -2,7 +2,7 @@
 
 [Illustrated guide / 個別解説](https://note.com/happy_duck780/n/n98e53f17d74a)
 
-[Download for Windows / Windows版をダウンロード](https://github.com/FURUYAN1234/codex-usage-overlay/releases/latest)
+[Download source ZIP for Windows / Windows用ソースZIPを取得](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub repository / GitHubリポジトリ](https://github.com/FURUYAN1234/codex-usage-overlay)
 
 A small Windows overlay for Codex usage limits, reset times and credit balances. The window and system tray show English and Japanese together. / Codexの利用枠の残り、リセット予定時刻、クレジット残高を小さなWindowsウィンドウで確認できます。ウィンドウとトレイは英日併記です。
 
@@ -26,8 +26,8 @@ Interrupted connections can trigger up to three read attempts per refresh within
 
 Requires 64-bit Windows and Codex Desktop or Codex CLI on PATH. Sign in to the account you want to monitor in Codex. / Windowsの64bit環境と、Codex DesktopまたはPATHに登録されたCodex CLIが必要です。確認したいアカウントでCodexにログインしてください。
 
-1. Download the Windows ZIP from [Releases / リリース](https://github.com/FURUYAN1234/codex-usage-overlay/releases/latest). / リリースページからWindows用ZIPをダウンロードします。
-2. Extract the ZIP and run `Codex Usage.exe`. Keep the accompanying files together. / ZIPを展開し、同梱ファイルと同じフォルダーにある `Codex Usage.exe` を起動します。
+1. On Windows, install Node.js 22 or newer, then download and extract the [source ZIP / ソースZIP](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip). / WindowsでNode.js 22以上を用意し、ソースZIPを取得して展開します。
+2. Open PowerShell in the extracted project folder and run `npm ci` followed by `npm start`. For a previously packaged Windows ZIP, extract it and run `Codex Usage.exe` with its accompanying files. / 展開先でPowerShellを開き、`npm ci`、`npm start` の順に実行します。既にWindows用パッケージZIPをお持ちの場合は、全体を展開し、同梱ファイルと同じフォルダーの `Codex Usage.exe` を起動します。
 3. Wait for the first refresh. If it fails, check your Codex sign-in and click **Refresh / 更新**. / 初回取得を待ちます。取得できない場合はCodexのログイン状態を確認して「更新」を押してください。
 
 The executable is unsigned. This app uses your existing Codex sign-in. / 実行ファイルは未署名です。Codexのログイン状態を利用するため、このアプリへのAPIキー入力は不要です。
