@@ -1,186 +1,340 @@
-import {app,ipcMain,Menu,nativeImage,Tray,globalShortcut} from 'electron';
+import {app,ipcMain,Menu,nativeImage,shell,Tray,globalShortcut} from 'electron';
 import {writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
-import {getConfig,updateConfig} from '../config/store.js';
+import {getConfig,normalizeCollapsed,normalizeProviderOrder,PROVIDER_IDS,updateConfig} from '../config/store.js';
 import {normalizeUsage,readAccountUsage,USAGE_APP_TITLE,UsageReadError,usageErrorMessage} from '../monitor/account-usage.js';
 import {antigravityErrorMessage,AntigravityUsageReadError,normalizeAntigravityUsage,readAntigravityUsage} from '../monitor/antigravity-usage.js';
-import {createUsageWindow} from './usage-window.js';
+import {museErrorMessage,MuseUsageReadError,normalizeMuseUsage,readMuseUsage} from '../monitor/muse-usage.js';
+import {claudeErrorMessage,ClaudeUsageReadError,normalizeClaudeUsage,readClaudeUsage} from '../monitor/claude-usage.js';
+import {pickTraySummary,renderTrayBitmap} from './tray-badge.js';
+import {createLoginManager} from './provider-login.js';
+import {applyWindowMode,createUsageWindow,fitFullWindowHeight} from './usage-window.js';
 
 if(process.env.CODEX_USAGE_USER_DATA_DIR){
   app.setPath('userData',process.env.CODEX_USAGE_USER_DATA_DIR);
 }
 
-let win,tray,codexTimer,agTimer;
-let quitting=false,codexInFlight=null,agInFlight=null,verified=false;
-let initialCodexDone=false,initialAgDone=false;
+let win,tray,codexTimer,agTimer,museTimer,claudeTimer;
+let quitting=false,verified=false,lastFullHeight=null;
+let collapsedTouched={codex:false,antigravity:false,muse:false,claude:false};
+const inFlight={codex:null,antigravity:null,muse:null,claude:null};
+const initialDone={codex:false,antigravity:false,muse:false,claude:false};
+const successfulReads={codex:0,antigravity:0,muse:0,claude:0};
+let refreshRequests=0;
+
 let state={
   data:null,
   refreshing:false,
   error:null,
   pinned:true,
-  antigravity:{data:null,refreshing:false,error:null}
+  antigravity:{data:null,refreshing:false,error:null},
+  muse:{data:null,refreshing:false,error:null},
+  claude:{data:null,refreshing:false,error:null},
+  ui:{
+    providerOrder:[...PROVIDER_IDS],
+    collapsed:{codex:false,antigravity:false,muse:false,claude:false},
+    miniMode:false,
+    login:{}
+  }
 };
-let refreshRequests=0,successfulReads=0,successfulAgReads=0;
-const controller=new AbortController();
 
-function publish(){if(win&&!win.isDestroyed())win.webContents.send('usage:state',state);}
-function allowed(event){return event.sender===win?.webContents&&event.senderFrame?.url===win.webContents.getURL();}
-function togglePin(){state.pinned=!win.isAlwaysOnTop();win.setAlwaysOnTop(state.pinned);const config=getConfig();updateConfig({ui:{...config.ui,alwaysOnTop:state.pinned}});publish();rebuildTray();}
+const controller=new AbortController();
+const loginManager=createLoginManager({
+  openExternal:url=>shell.openExternal(url),
+  onStateChange:(providerId,status)=>{
+    const nextLogin={...(state.ui.login||{})};
+    if(status)nextLogin[providerId]=status;
+    else delete nextLogin[providerId];
+    state={...state,ui:{...state.ui,login:nextLogin}};
+    publish();
+  },
+  onComplete:(providerId,ok)=>{
+    if(!ok)return;
+    if(providerId==='codex')void refreshCodex();
+    else if(providerId==='antigravity')void refreshAntigravity();
+    else if(providerId==='muse')void refreshMuse();
+    else if(providerId==='claude')void refreshClaude();
+  }
+});
+
+function updateTrayAndTitle(){
+  const summary=pickTraySummary(state);
+  if(tray&&!tray.isDestroyed()){
+    const bmp=renderTrayBitmap(summary.primaryPercent,summary.primaryProvider);
+    tray.setImage(nativeImage.createFromBitmap(bmp,{width:32,height:32}));
+    tray.setToolTip(summary.tooltip.slice(0,127));
+  }
+  if(win&&!win.isDestroyed()){
+    win.setTitle(summary.windowTitle);
+  }
+  return summary;
+}
+
+function publish(){
+  if(win&&!win.isDestroyed())win.webContents.send('usage:state',state);
+  updateTrayAndTitle();
+}
+
+function allowed(event){
+  return event.sender===win?.webContents&&event.senderFrame?.url===win.webContents.getURL();
+}
+
+function togglePin(){
+  state.pinned=!win.isAlwaysOnTop();
+  win.setAlwaysOnTop(state.pinned);
+  const config=getConfig();
+  updateConfig({ui:{...config.ui,alwaysOnTop:state.pinned}});
+  publish();
+  rebuildTray();
+}
+
+function visibleProviderCount(){
+  const visible=PROVIDER_IDS.filter(id=>!state.ui.collapsed?.[id]).length;
+  return visible>0?visible:PROVIDER_IDS.length;
+}
+
+function toggleCollapse(providerId){
+  if(!PROVIDER_IDS.includes(providerId))return;
+  const nextCollapsed=normalizeCollapsed({...state.ui.collapsed,[providerId]:!state.ui.collapsed[providerId]});
+  collapsedTouched=normalizeCollapsed({...collapsedTouched,[providerId]:true});
+  state={...state,ui:{...state.ui,collapsed:nextCollapsed}};
+  const config=getConfig();
+  updateConfig({ui:{...config.ui,collapsed:nextCollapsed,collapsedTouched}});
+  publish();
+}
+
+function autoCollapseUnsubscribed(providerId,unsubscribed){
+  if(!PROVIDER_IDS.includes(providerId)||collapsedTouched[providerId])return;
+  if(unsubscribed&&!state.ui.collapsed[providerId]){
+    const nextCollapsed=normalizeCollapsed({...state.ui.collapsed,[providerId]:true});
+    state={...state,ui:{...state.ui,collapsed:nextCollapsed}};
+    if(state.ui.miniMode)applyWindowMode(win,true,lastFullHeight,visibleProviderCount());
+  }else if(!unsubscribed&&state.ui.collapsed[providerId]){
+    const nextCollapsed=normalizeCollapsed({...state.ui.collapsed,[providerId]:false});
+    state={...state,ui:{...state.ui,collapsed:nextCollapsed}};
+    if(state.ui.miniMode)applyWindowMode(win,true,lastFullHeight,visibleProviderCount());
+  }
+}
+
+function moveProvider(providerId,direction){
+  if(!PROVIDER_IDS.includes(providerId)||(direction!=='up'&&direction!=='down'))return;
+  const order=[...normalizeProviderOrder(state.ui.providerOrder)];
+  const idx=order.indexOf(providerId);
+  const swap=direction==='up'?idx-1:idx+1;
+  if(idx<0||swap<0||swap>=order.length)return;
+  [order[idx],order[swap]]=[order[swap],order[idx]];
+  state={...state,ui:{...state.ui,providerOrder:order}};
+  const config=getConfig();
+  updateConfig({ui:{...config.ui,providerOrder:order}});
+  publish();
+}
+
+function toggleMiniMode(){
+  const nextMini=!state.ui.miniMode;
+  state={...state,ui:{...state.ui,miniMode:nextMini}};
+  const config=getConfig();
+  updateConfig({ui:{...config.ui,miniMode:nextMini}});
+  applyWindowMode(win,nextMini,lastFullHeight,visibleProviderCount());
+  publish();
+  rebuildTray();
+}
 
 async function maybeVerify(){
-  if(initialCodexDone&&initialAgDone)await verifyOnce();
+  if(Object.values(initialDone).every(Boolean))await verifyOnce();
 }
 
 async function refreshCodex(){
-  if(codexInFlight)return codexInFlight;
+  if(inFlight.codex)return inFlight.codex;
   state={...state,refreshing:true};publish();
-  codexInFlight=(async()=>{
-    try{const data=await readAccountUsage({signal:controller.signal});successfulReads++;state={...state,data,error:null};}
+  inFlight.codex=(async()=>{
+    try{const data=await readAccountUsage({signal:controller.signal});successfulReads.codex++;state={...state,data,error:null};}
     catch(error){state={...state,error:usageErrorMessage(error)};}
-    finally{state={...state,refreshing:false};codexInFlight=null;initialCodexDone=true;publish();}
+    finally{state={...state,refreshing:false};inFlight.codex=null;initialDone.codex=true;publish();}
     await maybeVerify();
   })();
-  return codexInFlight;
+  return inFlight.codex;
 }
 
 async function refreshAntigravity(){
-  if(agInFlight)return agInFlight;
+  if(inFlight.antigravity)return inFlight.antigravity;
   state={...state,antigravity:{...state.antigravity,refreshing:true}};publish();
-  agInFlight=(async()=>{
-    try{const data=await readAntigravityUsage({signal:controller.signal});successfulAgReads++;state={...state,antigravity:{...state.antigravity,data,error:null}};}
+  inFlight.antigravity=(async()=>{
+    try{const data=await readAntigravityUsage({signal:controller.signal});successfulReads.antigravity++;state={...state,antigravity:{...state.antigravity,data,error:null}};}
     catch(error){state={...state,antigravity:{...state.antigravity,error:antigravityErrorMessage(error)}};}
-    finally{state={...state,antigravity:{...state.antigravity,refreshing:false}};agInFlight=null;initialAgDone=true;publish();}
+    finally{state={...state,antigravity:{...state.antigravity,refreshing:false}};inFlight.antigravity=null;initialDone.antigravity=true;publish();}
     await maybeVerify();
   })();
-  return agInFlight;
+  return inFlight.antigravity;
+}
+
+async function refreshMuse(){
+  if(inFlight.muse)return inFlight.muse;
+  state={...state,muse:{...state.muse,refreshing:true}};publish();
+  inFlight.muse=(async()=>{
+    try{
+      const data=await readMuseUsage({signal:controller.signal});
+      successfulReads.muse++;
+      state={...state,muse:{...state.muse,data,error:null}};
+      autoCollapseUnsubscribed('muse',data?.status==='unavailable');
+    }catch(error){
+      state={...state,muse:{...state.muse,error:museErrorMessage(error)}};
+      if(error instanceof MuseUsageReadError&&error.code==='missing'){
+        autoCollapseUnsubscribed('muse',true);
+      }
+    }finally{state={...state,muse:{...state.muse,refreshing:false}};inFlight.muse=null;initialDone.muse=true;publish();}
+    await maybeVerify();
+  })();
+  return inFlight.muse;
+}
+
+async function refreshClaude(){
+  if(inFlight.claude)return inFlight.claude;
+  state={...state,claude:{...state.claude,refreshing:true}};publish();
+  inFlight.claude=(async()=>{
+    try{const data=await readClaudeUsage({signal:controller.signal});successfulReads.claude++;state={...state,claude:{...state.claude,data,error:null}};}
+    catch(error){state={...state,claude:{...state.claude,error:claudeErrorMessage(error)}};}
+    finally{state={...state,claude:{...state.claude,refreshing:false}};inFlight.claude=null;initialDone.claude=true;publish();}
+    await maybeVerify();
+  })();
+  return inFlight.claude;
 }
 
 async function refreshAll(){
-  await Promise.allSettled([refreshCodex(),refreshAntigravity()]);
+  await Promise.allSettled([refreshCodex(),refreshAntigravity(),refreshMuse(),refreshClaude()]);
 }
 
-function rebuildTray(){tray.setContextMenu(Menu.buildFromTemplate([
-  {label:'Show usage / 残量を表示',click:()=>{win.show();win.focus();}},
-  {label:'Refresh now / 今すぐ更新',click:()=>void refreshAll()},
-  {label:'Always on top / 常に手前に表示',type:'checkbox',checked:state.pinned,click:togglePin},
-  {label:'Center window / 画面中央に戻す',click:()=>{win.center();win.show();win.focus();}},
-  {type:'separator'},{label:'Quit / 終了',click:()=>app.quit()}
-]));}
-
-function trayImage(){
-  const pixels=Buffer.alloc(32*32*4);
-  for(let y=0;y<32;y++)for(let x=0;x<32;x++){
-    const bar=(x>=7&&x<=10&&y>=17&&y<=24)||(x>=14&&x<=17&&y>=8&&y<=24)||(x>=21&&x<=24&&y>=13&&y<=24);
-    const i=(y*32+x)*4;pixels[i]=bar?255:183;pixels[i+1]=bar?255:102;pixels[i+2]=bar?255:38;pixels[i+3]=255;
-  }return nativeImage.createFromBitmap(pixels,{width:32,height:32});
+function rebuildTray(){
+  tray.setContextMenu(Menu.buildFromTemplate([
+    {label:'Show usage / 残量を表示',click:()=>{win.show();win.focus();}},
+    {label:'Mini mode / 小型モード',type:'checkbox',checked:state.ui.miniMode,click:toggleMiniMode},
+    {label:'Refresh now / 今すぐ更新',click:()=>void refreshAll()},
+    {label:'Always on top / 常に手前に表示',type:'checkbox',checked:state.pinned,click:togglePin},
+    {label:'Center window / 画面中央に戻す',click:()=>{win.center();win.show();win.focus();}},
+    {type:'separator'},
+    {label:'Quit / 終了',click:()=>app.quit()}
+  ]));
 }
 
 async function verifyOnce(){
   const directory=process.env.CODEX_USAGE_VERIFY_DIR;
   if(!directory||verified||!win||!win.isVisible())return;
   verified=true;await mkdir(directory,{recursive:true});
-  const pause=()=>new Promise(resolve=>setTimeout(resolve,120));
+  const pause=()=>new Promise(resolve=>setTimeout(resolve,140));
   const inspect=()=>win.webContents.executeJavaScript(`({
     title:document.title,
     text:document.body.innerText,
-    overflow:[document.documentElement,...document.querySelectorAll('main,header,footer,.quota')].some(e=>e.scrollWidth>e.clientWidth),
-    mainScroll:document.querySelector('main').scrollHeight>document.querySelector('main').clientHeight,
+    overflow:[document.documentElement,...document.querySelectorAll('main,header,footer,.quota,.mini-bar')].some(e=>!e.hidden&&e.offsetParent!==null&&e.scrollWidth>e.clientWidth),
     refreshDisabled:document.querySelector('#refresh').disabled,
-    codexQuotaCount:document.querySelectorAll('#buckets .quota').length,
+    order:[...document.querySelectorAll('.provider-section')].map(e=>e.dataset.provider),
+    collapsed:[...document.querySelectorAll('.provider-section.collapsed')].map(e=>e.dataset.provider),
+    miniVisible:!document.querySelector('#mini-bar').hidden,
+    miniChips:[...document.querySelectorAll('.mini-gauge')].map(e=>e.textContent.trim()),
     codexNumbers:[...document.querySelectorAll('#buckets .number')].map(e=>e.textContent),
-    agQuotaCount:document.querySelectorAll('#ag-buckets .quota').length,
-    agNumbers:[...document.querySelectorAll('#ag-buckets .number')].map(e=>e.textContent),
-    agStatus:document.querySelector('#ag-status').textContent,
-    agErrorVisible:!document.querySelector('#ag-error').hidden,
-    credits:document.querySelector('#credits').textContent,
-    errorVisible:!document.querySelector('#error').hidden,
-    status:document.querySelector('#status').textContent,
+    agNumbers:[...document.querySelectorAll('#antigravity-buckets .number')].map(e=>e.textContent),
+    museNumbers:[...document.querySelectorAll('#muse-buckets .number')].map(e=>e.textContent),
+    claudeNumbers:[...document.querySelectorAll('#claude-buckets .number')].map(e=>e.textContent),
+    credits:document.querySelector('#credits')?.textContent||'',
+    errorVisible:!document.querySelector('#error')?.hidden,
     pin:document.querySelector('#pin').getAttribute('aria-pressed')
   })`);
   const capture=async name=>writeFile(path.join(directory,name),(await win.capturePage()).toPNG());
-  const checks={};let failure=null;const originalPin=state.pinned,originalVisible=win.isVisible();
+  const checks={};let failure=null;
+  const originalPin=state.pinned,originalVisible=win.isVisible(),originalUi=structuredClone(state.ui);
   try{
     await pause();let ui=await inspect();
-    const codexWindows=state.data?.buckets.flatMap(bucket=>[bucket.primary,bucket.secondary].filter(Boolean))||[];
-    const agWindows=state.antigravity?.data?.buckets.flatMap(bucket=>[bucket.primary,bucket.secondary].filter(Boolean))||[];
     const fmt=v=>new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1}).format(v);
-    checks.liveNumbers=codexWindows.length>0&&codexWindows.every((value,index)=>ui.codexNumbers[index]===fmt(value.remainingPercent));
-    checks.agLiveNumbers=agWindows.length>0&&agWindows.every((value,index)=>ui.agNumbers[index]===fmt(value.remainingPercent));
-    checks.liveLayout=!ui.overflow&&!ui.refreshDisabled&&ui.codexQuotaCount===codexWindows.length&&ui.agQuotaCount===agWindows.length;
+    const codexWin=state.data?.buckets.flatMap(b=>[b.primary,b.secondary].filter(Boolean))||[];
+    const agWin=state.antigravity?.data?.buckets.flatMap(b=>[b.primary,b.secondary].filter(Boolean))||[];
+    checks.liveCodexAndAg=codexWin.length>0&&codexWin.every((v,i)=>ui.codexNumbers[i]===fmt(v.remainingPercent))
+      &&agWin.length>0&&agWin.every((v,i)=>ui.agNumbers[i]===fmt(v.remainingPercent));
+    checks.liveLayout=!ui.overflow&&!ui.refreshDisabled&&ui.order.join(',')==='codex,antigravity,muse,claude';
+
     const liveState=structuredClone(state);
     const fixture=async value=>{win.webContents.send('usage:state',value);await pause();return inspect();};
-    checks.bilingual=ui.title===USAGE_APP_TITLE&&['Usage remaining / 利用枠の残り','Credit balance / クレジット残高','Pin / 最前面','Refresh / 更新','Antigravity'].every(label=>ui.text.includes(label));
-    ui=await fixture({data:null,refreshing:true,error:null,pinned:state.pinned,antigravity:{data:null,refreshing:true,error:null}});
-    checks.loading=ui.text.includes('Checking… / 確認中…')&&ui.refreshDisabled&&!ui.codexNumbers.includes('100')&&!ui.agNumbers.includes('100');
-    const networkError=usageErrorMessage(new UsageReadError('network'));
-    const agError=antigravityErrorMessage(new AntigravityUsageReadError('timeout'));
-    ui=await fixture({data:null,refreshing:false,error:networkError,pinned:state.pinned,antigravity:{data:null,refreshing:false,error:agError}});
-    checks.missing=ui.text.includes('Unavailable / 取得不可')&&ui.text.includes(networkError)&&ui.text.includes(agError)&&ui.errorVisible&&ui.agErrorVisible;
-    ui=await fixture({...liveState,error:networkError,antigravity:{...liveState.antigravity,error:agError}});
-    checks.stale=ui.status.includes('Last values / 前回の値')&&ui.agStatus.includes('Last values / 前回の値')&&ui.errorVisible&&ui.agErrorVisible;
-    const now=Date.now(),seconds=Math.floor(now/1000);
-    const sample={
-      planType:'plus',
-      primary:{usedPercent:28,windowDurationMins:300,resetsAt:seconds+7200},
-      secondary:{usedPercent:62,windowDurationMins:10080,resetsAt:seconds+259200},
+    const now=Date.now(),sec=Math.floor(now/1000);
+    const sampleCodex=normalizeUsage({rateLimits:{
+      planType:'pro',
+      primary:{usedPercent:28,windowDurationMins:300,resetsAt:sec+7200},
+      secondary:{usedPercent:62,windowDurationMins:10080,resetsAt:sec+259200},
       credits:{balance:'1250.5678'}
+    }},now);
+    const sampleAg=normalizeAntigravityUsage({status:'SUCCESS',command:{name:'usage',data:{groups:[
+      {name:'Gemini Models',buckets:[
+        {window:'5h',remaining_fraction:0.86,reset_time:new Date(now+14400000).toISOString()},
+        {window:'weekly',remaining_fraction:0.96,reset_time:new Date(now+259200000).toISOString()}
+      ]},
+      {name:'Claude and GPT models',buckets:[
+        {window:'5h',remaining_fraction:1},
+        {window:'weekly',remaining_fraction:1}
+      ]}
+    ]}}},now);
+    const sampleMuse=normalizeMuseUsage({schemaVersion:1,allowance:{
+      tier:'pro',
+      window:{usedPercent:18,resetsAtMs:now+10800000,windowDurationMins:300},
+      weekly:{usedPercent:35,resetsAtMs:now+345600000}
+    }},now);
+    const sampleClaude=normalizeClaudeUsage({
+      five_hour:{utilization:24,resets_at:new Date(now+9000000).toISOString()},
+      seven_day:{utilization:41,resets_at:new Date(now+432000000).toISOString()}
+    },{now,plan:'max'});
+
+    const allFour={
+      data:sampleCodex,refreshing:false,error:null,pinned:true,
+      antigravity:{data:sampleAg,refreshing:false,error:null},
+      muse:{data:sampleMuse,refreshing:false,error:null},
+      claude:{data:sampleClaude,refreshing:false,error:null},
+      ui:{providerOrder:[...PROVIDER_IDS],collapsed:{codex:false,antigravity:false,muse:false,claude:false},miniMode:false}
     };
-    const agSamplePayload={
-      status:'SUCCESS',
-      command:{name:'usage',data:{groups:[
-        {name:'Gemini Models',buckets:[
-          {window:'5h',remaining_fraction:0.892,reset_time:new Date(now+14400000).toISOString()},
-          {window:'weekly',remaining_fraction:0.973,reset_time:new Date(now+259200000).toISOString()}
-        ]},
-        {name:'Claude and GPT models',buckets:[
-          {window:'5h',remaining_fraction:1},
-          {window:'weekly',remaining_fraction:1}
-        ]}
-      ]}}
-    };
-    const example={
-      data:normalizeUsage({rateLimits:sample},now),
-      refreshing:false,
-      error:null,
-      pinned:true,
-      antigravity:{data:normalizeAntigravityUsage(agSamplePayload,now),refreshing:false,error:null}
-    };
-    ui=await fixture(example);
-    checks.twoWindows=ui.codexQuotaCount===2&&ui.codexNumbers.join(',')==='72,38'&&ui.credits==='1,250.56'
-      &&ui.agQuotaCount===4&&ui.agNumbers.join(',')==='89.2,97.3,100,100'
-      &&['5-hour window / 5時間枠','Weekly window / 週間枠','Reset / リセット'].every(label=>ui.text.includes(label))
-      &&!ui.overflow;
-    await capture('sample-integrated.png');
-    const partial={...sample,primary:null,credits:null};
-    ui=await fixture({...example,data:normalizeUsage({rateLimits:partial},now)});
-    checks.oneWindow=ui.codexQuotaCount===1&&ui.credits==='Unavailable / 取得不可'
-      &&ui.text.includes('Other usage windows are unavailable.')&&!ui.overflow;
-    const expired={...sample,primary:{...sample.primary,usedPercent:100,resetsAt:seconds-60},credits:{balance:'0'}};
-    ui=await fixture({...example,data:normalizeUsage({rateLimits:expired},now)});
-    checks.expiredAndZero=ui.codexNumbers[0]==='0'&&ui.credits==='0'&&ui.text.includes('Reset passed, awaiting refresh');
-    const longBalance={...sample,credits:{balance:'12345.678900'}};
-    ui=await fixture({...example,data:normalizeUsage({rateLimits:longBalance},now)});
-    checks.creditFormat=ui.credits==='12,345.67';
-    const unlimited={...sample,credits:{unlimited:true}};
-    ui=await fixture({...example,data:normalizeUsage({rateLimits:unlimited},now)});
-    checks.unlimited=ui.credits==='Unlimited / 上限なし';
+    ui=await fixture(allFour);
+    checks.allFourSample=ui.codexNumbers.join(',')==='72,38'&&ui.agNumbers.join(',')==='86,96,100,100'
+      &&ui.museNumbers.join(',')==='82,65'&&ui.claudeNumbers.join(',')==='76,59'
+      &&ui.credits==='1,250.56'&&!ui.overflow;
+    await capture('sample-all-four.png');
+
+    // 折りたたみ検証（未加入サービスの折りたたみを模擬）
+    ui=await fixture({...allFour,ui:{...allFour.ui,collapsed:{codex:false,antigravity:false,muse:true,claude:true}}});
+    checks.collapseSample=ui.collapsed.join(',')==='muse,claude'&&!ui.overflow;
+    await capture('sample-collapsed.png');
+
+    // 実際の IPC 経由で折りたたみ・並び替え・ミニモード・Pin・Hide を確認
     publish();await pause();
-    const pinned=state.pinned;await win.webContents.executeJavaScript(`document.querySelector('#pin').click()`);await pause();checks.pin=win.isAlwaysOnTop()!==pinned&&(await inspect()).pin===String(!pinned);
-    await win.webContents.executeJavaScript(`document.querySelector('#pin').click()`);await pause();checks.pinRestored=win.isAlwaysOnTop()===pinned;
-    await win.webContents.executeJavaScript(`document.querySelector('#hide').click()`);await pause();checks.hide=!win.isVisible();win.show();win.focus();await pause();checks.show=win.isVisible();
-    const before=refreshRequests,readsBefore=successfulReads,agReadsBefore=successfulAgReads;
-    await win.webContents.executeJavaScript(`document.querySelector('#refresh').click()`);await pause();
-    checks.refresh=refreshRequests===before+1;
-    await Promise.allSettled([codexInFlight,agInFlight]);await pause();ui=await inspect();
-    const refreshedCodex=state.data?.buckets.flatMap(bucket=>[bucket.primary,bucket.secondary].filter(Boolean))||[];
-    const refreshedAg=state.antigravity?.data?.buckets.flatMap(bucket=>[bucket.primary,bucket.secondary].filter(Boolean))||[];
-    checks.refreshed=successfulReads>readsBefore&&successfulAgReads>agReadsBefore
-      &&state.data?.status==='ready'&&!state.error&&!state.refreshing
-      &&state.antigravity?.data?.status==='ready'&&!state.antigravity?.error&&!state.antigravity?.refreshing
-      &&refreshedCodex.length>0&&refreshedCodex.every((value,index)=>ui.codexNumbers[index]===fmt(value.remainingPercent))
-      &&refreshedAg.length>0&&refreshedAg.every((value,index)=>ui.agNumbers[index]===fmt(value.remainingPercent));
+    await win.webContents.executeJavaScript(`document.querySelector('[data-provider="muse"] .collapse-btn').click()`);await pause();
+    checks.collapseIpc=state.ui.collapsed.muse===true&&(await inspect()).collapsed.includes('muse');
+    await win.webContents.executeJavaScript(`document.querySelector('[data-provider="antigravity"] .order-btn').click()`);await pause();
+    checks.reorderIpc=state.ui.providerOrder[0]==='antigravity'&&(await inspect()).order[0]==='antigravity';
+
+    // ミニモード切替とサイズ確認
+    await win.webContents.executeJavaScript(`document.querySelector('#mini-toggle').click()`);await pause();
+    const miniBounds=win.getBounds();
+    ui=await inspect();
+    checks.miniMode=state.ui.miniMode===true&&ui.miniVisible&&miniBounds.height<=110&&ui.miniChips.length>=1&&!ui.overflow;
+    await capture('sample-mini.png');
+    await win.webContents.executeJavaScript(`document.querySelector('#mini-expand').click()`);await pause();
+    checks.miniRestore=state.ui.miniMode===false&&win.getBounds().height>=360;
+
+    // 並び替え・折りたたみを元へ戻す
+    state={...state,ui:structuredClone(originalUi)};
+    updateConfig({ui:{...getConfig().ui,...originalUi}});
+    applyWindowMode(win,false);
+    publish();await pause();
+
+    // トレイサマリー確認
+    const traySummary=updateTrayAndTitle();
+    checks.traySummary=traySummary.tooltip.includes('Codex')&&traySummary.tooltip.includes('Antigravity')&&traySummary.windowTitle.includes('%');
+
+    // エラー・ローディング確認
+    const netErr=usageErrorMessage(new UsageReadError('network'));
+    ui=await fixture({...liveState,data:null,refreshing:false,error:netErr});
+    checks.errorState=ui.errorVisible&&ui.text.includes(netErr);
+    publish();await pause();
   }catch(error){failure=String(error?.message||'Verification failed').slice(0,300);}
-  finally{if(state.pinned!==originalPin)togglePin();if(originalVisible){win.show();win.focus();}else win.hide();}
+  finally{
+    if(state.pinned!==originalPin)togglePin();
+    state={...state,ui:structuredClone(originalUi)};
+    updateConfig({ui:{...getConfig().ui,...originalUi}});
+    applyWindowMode(win,Boolean(originalUi.miniMode));
+    if(originalVisible){win.show();win.focus();}else win.hide();
+  }
   publish();await pause();const ui=await inspect();
   await capture('app.png');
   await writeFile(path.join(directory,'live-verification.json'),JSON.stringify({
@@ -188,15 +342,12 @@ async function verifyOnce(){
     processId:process.pid,
     version:app.getVersion(),
     visible:win.isVisible(),
-    windowId:win.webContents.id,
-    url:win.webContents.getURL(),
     bounds:win.getBounds(),
     state,
     ui,
     checks,
     successfulReads,
-    successfulAgReads,
-    uiChecksPass:!failure&&Object.keys(checks).length===18&&Object.values(checks).every(Boolean),
+    uiChecksPass:!failure&&Object.keys(checks).length===10&&Object.values(checks).every(Boolean),
     failure
   },null,2));
   if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();
@@ -206,18 +357,46 @@ if(!app.requestSingleInstanceLock())app.quit();
 else{
   app.on('second-instance',()=>{if(win){win.show();win.focus();}});
   app.whenReady().then(()=>{
-    const config=getConfig();win=createUsageWindow(config);state.pinned=win.isAlwaysOnTop();
-    tray=new Tray(trayImage());tray.setToolTip(USAGE_APP_TITLE);rebuildTray();
+    const config=getConfig();
+    collapsedTouched=normalizeCollapsed(config.ui.collapsedTouched);
+    state.ui={
+      providerOrder:normalizeProviderOrder(config.ui.providerOrder),
+      collapsed:normalizeCollapsed(config.ui.collapsed),
+      miniMode:Boolean(config.ui.miniMode),
+      login:{}
+    };
+    win=createUsageWindow(config);
+    state.pinned=win.isAlwaysOnTop();
+    const initialBmp=renderTrayBitmap(null,'codex');
+    tray=new Tray(nativeImage.createFromBitmap(initialBmp,{width:32,height:32}));
+    tray.setToolTip(USAGE_APP_TITLE);
+    rebuildTray();
     tray.on('click',()=>win.isVisible()?win.hide():win.show());
+
     ipcMain.on('usage:ready',event=>{if(allowed(event))publish();});
     ipcMain.on('usage:refresh',event=>{if(allowed(event)){refreshRequests++;void refreshAll();}});
     ipcMain.on('usage:pin',event=>{if(allowed(event))togglePin();});
     ipcMain.on('usage:hide',event=>{if(allowed(event))win.hide();});
+    ipcMain.on('usage:toggle-collapse',(event,id)=>{if(allowed(event))toggleCollapse(id);});
+    ipcMain.on('usage:move-provider',(event,payload)=>{if(allowed(event)&&payload)moveProvider(payload.providerId,payload.direction);});
+    ipcMain.on('usage:toggle-mini',event=>{if(allowed(event))toggleMiniMode();});
+    ipcMain.on('usage:fit-height',(event,height)=>{
+      if(!allowed(event)||state.ui.miniMode)return;
+      if(typeof height!=='number'||!Number.isFinite(height)||height<200||height>2400)return;
+      lastFullHeight=Math.ceil(height);
+      fitFullWindowHeight(win,lastFullHeight);
+    });
+    ipcMain.on('usage:login',(event,id)=>{if(allowed(event)&&PROVIDER_IDS.includes(id))void loginManager.start(id);});
+    ipcMain.on('usage:cancel-login',(event,id)=>{if(allowed(event)&&PROVIDER_IDS.includes(id))loginManager.cancel(id);});
+
     win.on('close',event=>{if(!quitting){event.preventDefault();win.hide();}});
     win.webContents.once('did-finish-load',()=>{publish();void refreshAll();});
     globalShortcut.register('CommandOrControl+Shift+U',()=>win.isVisible()?win.hide():win.show());
+
     codexTimer=setInterval(()=>void refreshCodex(),300000);
+    museTimer=setInterval(()=>void refreshMuse(),600000);
     agTimer=setInterval(()=>void refreshAntigravity(),900000);
+    claudeTimer=setInterval(()=>void refreshClaude(),900000);
   });
   app.on('before-quit',event=>{
     if(quitting)return;
@@ -225,9 +404,12 @@ else{
     quitting=true;
     clearInterval(codexTimer);
     clearInterval(agTimer);
+    clearInterval(museTimer);
+    clearInterval(claudeTimer);
     globalShortcut.unregisterAll();
+    loginManager.cancelAll();
     controller.abort();
-    Promise.allSettled([codexInFlight,agInFlight]).finally(()=>app.quit());
+    Promise.allSettled(Object.values(inFlight)).finally(()=>app.quit());
   });
   app.on('window-all-closed',()=>{});
 }

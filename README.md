@@ -4,15 +4,17 @@
 
 [Download source ZIP for Windows / Windows用ソースZIPを取得](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub repository / GitHubリポジトリ](https://github.com/FURUYAN1234/codex-usage-overlay)
 
-A small Windows overlay for Codex and Antigravity usage limits, reset times and Codex credit balances. The window and system tray show English and Japanese together. / CodexとAntigravityの利用枠の残り、リセット予定時刻、Codexのクレジット残高を小さなWindowsウィンドウでまとめて確認できます。ウィンドウとトレイは英日併記です。
+A small Windows overlay for Codex, Antigravity, Muse Code, and Claude usage limits, reset times, and Codex credit balances. Supports collapsible cards, provider reordering, a graphical dark HUD mini mode, dynamic tray percentage icons, and auto-fit window height. The window and system tray show English and Japanese together. / Codex・Antigravity・Muse Code・Claudeの利用枠の残り、リセット予定時刻、Codexのクレジット残高を小さなWindowsウィンドウでまとめて確認できます。サービス別の折りたたみ・並び替え・グラフィカルな小型HUDバー・トレイ％アイコン・自動高さフィットに対応し、ウィンドウとトレイは英日併記です。
 
 ## Screenshots / 画面
 
-![Codex and Antigravity usage windows and credit balance with sample values / CodexとAntigravityの利用枠とクレジット残高の表示例（サンプル値）](docs/assets/app-screen.png)
+![Codex, Antigravity, Muse Code and Claude usage windows with sample values / Codex・Antigravity・Muse Code・Claudeの利用枠とクレジット残高の表示例（サンプル値）](docs/assets/app-screen.png)
 
-Codex usage refreshes every 5 minutes and Antigravity usage refreshes every 15 minutes in parallel, so Codex results appear immediately without waiting for Antigravity. Use **Refresh / 更新** to fetch both immediately and **Pin / 最前面** to keep the overlay above other windows. The × button hides it to the tray. To exit, right-click the tray icon and select **Quit / 終了**. / Codexは5分ごと、Antigravityは15分ごとに並列・独立して自動更新するため、Codexの表示はAntigravityの取得完了を待たずに反映されます。「更新」で両方を今すぐ取得でき、「最前面」でウィンドウを手前に固定できます。×でトレイに収納し、終了するときはトレイアイコンを右クリックして「終了」を選びます。
+![Graphical dark HUD mini mode with ring gauges / 円形リングゲージ付きの小型HUDモード（サンプル値）](docs/assets/mini-screen.png)
 
-Credit balances show up to two decimal places. Hover over the number for the full value. Antigravity shows remaining percentages and reset times for each model group (such as Gemini Models and Claude and GPT models). / Codexのクレジット残高は小数第2位まで表示します。数値にマウスを重ねると全桁を確認できます。Antigravityはモデルグループごと（Gemini Models、Claude and GPT models など）の5時間枠・週間枠の残り％とリセット予定時刻を表示します。
+Codex refreshes every 5 minutes, Muse Code every 10 minutes, and Antigravity/Claude every 15 minutes in parallel, so each provider updates independently without blocking others. Use **Refresh / 更新** to fetch immediately, **↑ / ↓** to reorder providers, **▾ / ▸** to collapse unused services, **Mini / 小型** to switch to the compact ring-gauge HUD bar, and **Pin / 最前面** to keep the overlay above other windows. The × button hides it to the system tray (showing the live remaining `%` on the tray icon and taskbar title). To exit, right-click the tray icon and select **Quit / 終了**. / Codexは5分ごと、Muse Codeは10分ごと、Antigravity・Claudeは15分ごとに並列・独立して自動更新します。「更新」で今すぐ再取得、`↑ / ↓` で表示順の変更、`▾ / ▸` で未加入サービスの折りたたみ、`Mini / 小型` でリングゲージ付きの小型HUDバーへの切替、`Pin / 最前面` で常に手前表示ができます。×でトレイに収納してもトレイアイコンやタイトルに残り％が表示され、終了するときはトレイアイコンを右クリックして「終了」を選びます。
+
+Credit balances show up to two decimal places. Hover over the number for the full value. Antigravity shows remaining percentages and reset times for each model group (such as Gemini Models and Claude and GPT models). Unsubscribed services such as Muse Code automatically collapse into a single compact row unless expanded manually. / Codexのクレジット残高は小数第2位まで表示し、数値にマウスを重ねると全桁を確認できます。Antigravityはモデルグループごと（Gemini Models、Claude and GPT models など）の5時間枠・週間枠を表示します。Muse Codeなど未契約のサービスは手動で開かない限り自動で1行に折りたたまれます。
 
 ## Missing information / 取得できない情報
 
@@ -24,13 +26,13 @@ Interrupted Codex connections can trigger up to three read attempts per refresh 
 
 ## Getting started / 導入
 
-Requires 64-bit Windows and Codex Desktop or Codex CLI on PATH. To also display Antigravity quotas, install and sign in to Google Antigravity CLI (`agy` on PATH or `%USERPROFILE%\.gemini\bin\agy.exe`). Sign in to the account you want to monitor in each app. / Windowsの64bit環境と、Codex DesktopまたはPATHに登録されたCodex CLIが必要です。Antigravityの残量も表示するには、Google Antigravity CLI（PATH上の `agy` または `%USERPROFILE%\.gemini\bin\agy.exe`）を導入しログインしておきます。確認したいアカウントでそれぞれログインしてください。
+Requires 64-bit Windows and at least one supported tool signed in: Codex Desktop/CLI, Google Antigravity CLI (`agy`), Claude Code (Pro/Max/Ultra plan), or Muse Code CLI (`muse` on Windows or WSL Ubuntu; note that Meta's consumer Muse desktop app subscription is a separate contract and currently provides no public API or CLI to read its remaining quota). / Windowsの64bit環境と、対応ツールのいずれかのログイン状態が必要です：Codex Desktop/CLI、Google Antigravity CLI（`agy`）、Claude Code（Pro/Max/Ultra プラン）、Muse Code CLI（WindowsまたはWSL Ubuntu上の `muse`。なおコンシューマー向けMuseデスクトップアプリのサブスクは別契約であり、現在その残量を取得する公式手段は提供されていません）。
 
 1. On Windows, install Node.js 22 or newer, then download and extract the [source ZIP / ソースZIP](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip). / WindowsでNode.js 22以上を用意し、ソースZIPを取得して展開します。
 2. Open PowerShell in the extracted project folder and run `npm ci` followed by `npm start`. For a previously packaged Windows ZIP, extract it and run `Codex Usage.exe` with its accompanying files. / 展開先でPowerShellを開き、`npm ci`、`npm start` の順に実行します。既にWindows用パッケージZIPをお持ちの場合は、全体を展開し、同梱ファイルと同じフォルダーの `Codex Usage.exe` を起動します。
-3. Wait for the first refresh. If it fails, check your Codex or Antigravity sign-in and click **Refresh / 更新**. / 初回取得を待ちます。取得できない場合はCodexやAntigravityのログイン状態を確認して「更新」を押してください。
+3. Wait for the first refresh. If a provider needs sign-in, click the sign-in button on its card (it opens your browser without a console window and refreshes automatically) or click **Refresh / 更新**. / 初回取得を待ちます。ログインが必要なサービスはカード内のログインボタンから（黒い窓を出さずにブラウザーで認証でき、完了後に自動更新されます）ログインするか、「更新」を押してください。
 
-The executable is unsigned. This app uses your existing Codex and Antigravity sign-ins, so no API key input is required. / 実行ファイルは未署名です。既存のCodexおよびAntigravityのログイン状態を利用するため、このアプリへのAPIキー入力は不要です。
+The executable is unsigned. This app uses your existing official sign-ins, so no manual API key input is required. / 実行ファイルは未署名です。各サービスの公式ログイン状態を利用するため、このアプリへのAPIキー手入力は不要です。
 
 ### Start at sign-in / Windowsサインイン時の起動
 
@@ -38,9 +40,9 @@ Create a shortcut to `Codex Usage.exe`, press Win+R, open `shell:startup`, and p
 
 ## Data handling / データの扱い
 
-The app starts Codex `app-server`, reads usage metadata with `account/rateLimits/read`, and closes its helper process. For Antigravity, it runs `agy usage --json` in read-only mode, normalizes quota percentages and reset times only, and terminates the child process on completion or cancel. Neither path reads or exposes credentials, conversation logs, or arbitrary backend errors. / Codexの `app-server` を起動し、`account/rateLimits/read` で利用枠とクレジットの情報を読み取ったあと補助プロセスを終了します。Antigravity側は読み取り専用の `agy usage --json` のみを実行し、残り％とリセット時刻だけを整形して終了・中断時に子プロセスを確実に閉じます。認証情報・会話ログ・生のエラー文面は画面へ渡しません。
+The app reads usage metadata strictly in read-only mode: Codex `app-server` (`account/rateLimits/read`), Antigravity (`agy usage --json`), Muse Code (`muse usage --json`), and Claude OAuth usage (`GET https://api.anthropic.com/api/oauth/usage` using local Claude Code credentials). Only normalized remaining percentages, reset times, plan tier labels, and Codex credit balances pass to the renderer; credentials, OAuth tokens, conversation logs, and raw backend errors are never exposed. / 各サービスの残量は読み取り専用でのみ取得します（Codex `account/rateLimits/read`、Antigravity `agy usage --json`、Muse Code `muse usage --json`、Claude 公式OAuth残量API）。整形済みの残り％・リセット時刻・プラン名・Codexクレジット残高だけを画面へ渡し、認証情報・トークン・会話ログ・生のエラー文面は一切画面へ渡しません。
 
-This is an unofficial app. Changes to Codex or Antigravity responses or your environment may affect retrieval. / 非公式アプリです。CodexやAntigravityの返却形式や利用環境が変わると、取得できなくなる場合があります。
+This is an unofficial app. Changes to provider responses or your environment may affect retrieval. / 非公式アプリです。各サービスの返却形式や利用環境が変わると、取得できなくなる場合があります。
 
 ## Run from source / ソースからの実行
 
@@ -56,13 +58,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.3.0-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.4.0-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.4.0 (2026-12-25)**: Added Muse Code (`muse usage --json`) and Claude Code (Pro/Max/Ultra OAuth usage API) monitoring alongside Codex and Antigravity; added per-provider collapse (with auto-collapse for unsubscribed Muse Code), provider reordering (`↑/↓`), graphical dark HUD Mini mode with SVG ring gauges and dual progress bars, auto-fit window height with content max-height cap, dynamic tray `%` badge icon and taskbar `%` title, and windowless browser sign-in flow. / Codex・Antigravityに加えてMuse Code（`muse usage --json`）とClaude Code（Pro/Max/Ultra 公式OAuth残量API）に対応しました。サービス別折りたたみ（Muse Code未契約時の自動折りたたみ付き）、表示順の並び替え（`↑/↓`）、SVGリングゲージと2段メーター付きのダークHUD小型モード、中身に合わせた高さ自動フィット＆上限制御、トレイの動的％アイコンとタスクバー％タイトル、黒い窓を出さないブラウザーログイン機能を追加しています。
 - **v1.3.0 (2026-12-25)**: Added Antigravity quota monitoring (`agy usage --json`) alongside Codex in a single bilingual window, with parallel independent refresh (Codex every 5 min, Antigravity every 15 min, plus manual refresh), per-provider stale-value fallback, and read-only transport safeguards. / Codexに加えてAntigravityの残量表示（`agy usage --json`）を1画面に統合しました。Codex（5分）とAntigravity（15分）の並列・独立更新、手動更新、片側失敗時の前回値保持、読み取り専用境界を追加しています。
 - **v1.2.0 (2026-11-05)**: Bilingual English/Japanese UI and tray labels, connection retry handling, and portable Windows ZIP with SHA-256 verification. / 英日併記UI・トレイ、通信断時の再試行、SHA-256検証付きWindows用ZIPに対応しました。
 

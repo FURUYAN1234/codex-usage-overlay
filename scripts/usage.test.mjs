@@ -12,6 +12,22 @@ let agApi = {};
 try { agApi = await import('../dist/monitor/antigravity-usage.js'); } catch (error) {
   if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
 }
+let museApi = {};
+try { museApi = await import('../dist/monitor/muse-usage.js'); } catch (error) {
+  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+}
+let claudeApi = {};
+try { claudeApi = await import('../dist/monitor/claude-usage.js'); } catch (error) {
+  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+}
+let trayApi = {};
+try { trayApi = await import('../dist/main/tray-badge.js'); } catch (error) {
+  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+}
+let loginApi = {};
+try { loginApi = await import('../dist/main/provider-login.js'); } catch (error) {
+  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+}
 const implementation = () => assert.equal(typeof api.normalizeUsage, 'function', 'account usage implementation is required');
 const now = Date.parse('2026-10-20T00:00:00Z');
 const response = (overrides = {}) => ({rateLimits: {limitId:'codex', planType:'pro', primary:{usedPercent:28,windowDurationMins:300,resetsAt:1792458000}, secondary:{usedPercent:62,windowDurationMins:10080,resetsAt:1792972800}, credits:{balance:'1250.5',hasCredits:true,unlimited:false}, ...overrides}});
@@ -352,4 +368,137 @@ test('Antigravity timeout and abort terminate child process cleanly', async () =
   });
   controller.abort();
   await assert.rejects(pending, error => error.code === 'cancelled');
+});
+
+test('Muse usage normalizes allowance windows and handles no_allowance without inventing percentages', () => {
+  const active = museApi.normalizeMuseUsage({
+    schemaVersion: 1,
+    allowance: {
+      tier: 'pro',
+      window: { usedPercent: 18.5, resetsAtMs: now + 3600_000, windowDurationMins: 300 },
+      weekly: { usedPercent: 40, resetsAtMs: now + 86400_000 }
+    }
+  }, now);
+  assert.equal(active.status, 'ready');
+  assert.equal(active.plan, 'pro');
+  assert.equal(active.buckets[0].primary.remainingPercent, 81.5);
+  assert.equal(active.buckets[0].secondary.remainingPercent, 60);
+
+  const none = museApi.normalizeMuseUsage({ schemaVersion: 1, allowance: null, reason: 'no_allowance' }, now);
+  assert.equal(none.status, 'unavailable');
+  assert.equal(none.buckets.length, 0);
+  assert.match(none.message, /Muse Code/);
+
+  assert.throws(() => museApi.normalizeMuseUsage({ schemaVersion: 99, allowance: null }, now));
+});
+
+test('Muse transport passes only read-only usage --json and strips backend secrets', async () => {
+  const calls = [];
+  const spawnProcess = (cmd, args) => {
+    calls.push({ cmd, args });
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => { queueMicrotask(() => child.emit('exit', null)); return true; };
+    queueMicrotask(() => {
+      child.stdout.write(JSON.stringify({ schemaVersion: 1, allowance: null, reason: 'no_allowance' }) + '\n');
+      child.emit('exit', 0);
+    });
+    return child;
+  };
+  const result = await museApi.readMuseUsage({ target: { command: 'muse-fixture', args: [...museApi.MUSE_CLI_ARGS] }, spawnProcess, timeoutMs: 1000 });
+  assert.deepEqual(calls[0].args, ['usage', '--json']);
+  assert.equal(result.status, 'unavailable');
+});
+
+test('Claude usage normalizes 5h/7d windows and enforces expired/auth/rate-limit errors without leaking tokens', async () => {
+  const normalized = claudeApi.normalizeClaudeUsage({
+    five_hour: { utilization: 21.5, resets_at: '2026-12-25T08:00:00Z' },
+    seven_day: { utilization: 74, resets_at: '2026-12-30T00:00:00Z' }
+  }, { now, plan: 'max' });
+  assert.equal(normalized.plan, 'max');
+  assert.equal(normalized.buckets[0].primary.remainingPercent, 78.5);
+  assert.equal(normalized.buckets[0].secondary.remainingPercent, 26);
+
+  await assert.rejects(
+    claudeApi.readClaudeCredentials({
+      now,
+      readText: async () => JSON.stringify({ claudeAiOauth: { accessToken: 'secret-token-xyz', expiresAt: now - 1000 } })
+    }),
+    error => error.code === 'auth' && !/secret-token-xyz/.test(error.message)
+  );
+
+  let seenUrl = null;
+  let seenBeta = null;
+  const fetched = await claudeApi.readClaudeUsage({
+    now,
+    readText: async () => JSON.stringify({ claudeAiOauth: { accessToken: 'valid-token', expiresAt: now + 60_000, subscriptionType: 'pro' } }),
+    fetchImpl: async (url, init) => {
+      seenUrl = url;
+      seenBeta = init.headers['anthropic-beta'];
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ five_hour: { utilization: 10, resets_at: '2026-12-25T08:00:00Z' }, seven_day: { utilization: 25, resets_at: '2026-12-30T00:00:00Z' } })
+      };
+    }
+  });
+  assert.equal(seenUrl, claudeApi.CLAUDE_USAGE_ENDPOINT);
+  assert.equal(seenBeta, 'oauth-2025-04-20');
+  assert.equal(fetched.buckets[0].primary.remainingPercent, 90);
+  assert.equal(fetched.plan, 'pro');
+});
+
+test('Tray badge renders valid 32x32 bitmap and respects provider order and collapsed state', () => {
+  const bmp = trayApi.renderTrayBitmap(85, 'antigravity');
+  assert.equal(bmp.length, 32 * 32 * 4);
+  const bmp100 = trayApi.renderTrayBitmap(100, 'codex');
+  assert.equal(bmp100.length, 32 * 32 * 4);
+
+  const summary = trayApi.pickTraySummary({
+    data: { buckets: [{ primary: { remainingPercent: 0 } }] },
+    antigravity: { data: { buckets: [{ primary: { remainingPercent: 85.4 }, secondary: { remainingPercent: 96.1 } }] } },
+    muse: { data: { status: 'unavailable', buckets: [] } },
+    claude: { error: 'Sign in' },
+    ui: { providerOrder: ['antigravity', 'codex', 'muse', 'claude'], collapsed: { codex: true } }
+  });
+  assert.equal(summary.primaryProvider, 'antigravity');
+  assert.equal(summary.primaryPercent, 85.4);
+  assert.match(summary.tooltip, /Antigravity 85%\/96%/);
+  assert.match(summary.windowTitle, /AG:85%/);
+});
+
+test('Windowless login extracts official device URL/code, rejects untrusted hosts, and auto-opens browser', async () => {
+  const hints = loginApi.extractLoginHints('Open this page to sign in:\n  https://auth.meta.com/oauth/device/?code=CJKP-NRWB\nconfirm this code matches:\n  CJKP-NRWB\nPress Enter to open it in your browser:');
+  assert.equal(hints.url, 'https://auth.meta.com/oauth/device/?code=CJKP-NRWB');
+  assert.equal(hints.code, 'CJKP-NRWB');
+  assert.equal(hints.wantsEnter, true);
+  assert.equal(loginApi.isAllowedLoginUrl('https://evil.example.com/phish'), false);
+
+  const opened = [];
+  const stdinWritten = [];
+  const states = [];
+  let completed = null;
+  const child = new EventEmitter();
+  child.stdout = new PassThrough();
+  child.stderr = new PassThrough();
+  child.stdin = new Writable({ write(chunk, _enc, done) { stdinWritten.push(chunk.toString()); done(); } });
+  child.kill = () => { queueMicrotask(() => child.emit('exit', null)); return true; };
+
+  const mgr = loginApi.createLoginManager({
+    openExternal: url => opened.push(url),
+    resolveCommand: async () => ({ command: 'wsl.exe', args: ['-d', 'Ubuntu', '--', '/home/furu/.local/bin/muse', 'login'], autoOpenBrowser: true }),
+    spawnProcess: () => child,
+    onStateChange: (_id, st) => states.push(st),
+    onComplete: (id, ok) => { completed = { id, ok }; }
+  });
+  await mgr.start('muse');
+  child.stdout.write('Open this page to sign in:\n  https://auth.meta.com/oauth/device/?code=ABCD-1234\nPress Enter to open it in your browser:\n');
+  await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual(opened, ['https://auth.meta.com/oauth/device/?code=ABCD-1234']);
+  assert.deepEqual(stdinWritten, ['\n']);
+  assert.equal(states.some(s => s?.code === 'ABCD-1234'), true);
+  child.emit('exit', 0);
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(completed, { id: 'muse', ok: true });
 });

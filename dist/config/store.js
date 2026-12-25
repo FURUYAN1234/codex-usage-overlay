@@ -1,4 +1,28 @@
 import Store from 'electron-store';
+
+export const PROVIDER_IDS = Object.freeze(['codex', 'antigravity', 'muse', 'claude']);
+
+export function normalizeProviderOrder(value) {
+    const list = Array.isArray(value) ? value.filter(id => PROVIDER_IDS.includes(id)) : [];
+    const seen = new Set();
+    const result = [];
+    for (const id of [...list, ...PROVIDER_IDS]) {
+        if (!seen.has(id)) {
+            seen.add(id);
+            result.push(id);
+        }
+    }
+    return result;
+}
+
+export function normalizeCollapsed(value) {
+    const result = {};
+    for (const id of PROVIDER_IDS) {
+        result[id] = Boolean(value && typeof value === 'object' && value[id] === true);
+    }
+    return result;
+}
+
 const defaults = {
     logPath: 'auto',
     pricingModel: {
@@ -16,9 +40,24 @@ const defaults = {
         opacity: 1,
         mode: 'compact',
         clickThrough: false,
+        alwaysOnTop: true,
+        miniMode: false,
+        providerOrder: [...PROVIDER_IDS],
+        collapsed: {
+            codex: false,
+            antigravity: false,
+            muse: false,
+            claude: false
+        },
+        collapsedTouched: {
+            codex: false,
+            antigravity: false,
+            muse: false,
+            claude: false
+        },
         bounds: {
-            width: 450,
-            height: 276
+            width: 500,
+            height: 760
         }
     },
     thresholds: {
@@ -33,11 +72,14 @@ const defaults = {
     },
     autostart: false
 };
+
 export const configStore = new Store({
     name: 'codex-usage-overlay',
     defaults
 });
+
 export function getConfig() {
+    const savedUi = configStore.get('ui') ?? {};
     const merged = {
         ...defaults,
         ...configStore.store,
@@ -51,10 +93,15 @@ export function getConfig() {
         },
         ui: {
             ...defaults.ui,
-            ...configStore.get('ui'),
+            ...savedUi,
+            providerOrder: normalizeProviderOrder(savedUi.providerOrder),
+            collapsed: normalizeCollapsed(savedUi.collapsed),
+            collapsedTouched: normalizeCollapsed(savedUi.collapsedTouched),
+            miniMode: Boolean(savedUi.miniMode),
+            alwaysOnTop: savedUi.alwaysOnTop !== false,
             bounds: {
                 ...defaults.ui.bounds,
-                ...(configStore.get('ui')?.bounds ?? {})
+                ...(savedUi.bounds ?? {})
             }
         },
         thresholds: {
@@ -66,12 +113,6 @@ export function getConfig() {
             ...configStore.get('performance')
         }
     };
-    const minimumByMode = {
-        compact: { width: 450, height: 276 },
-        detailed: { width: 450, height: 276 },
-        'graph-only': { width: 450, height: 276 }
-    };
-    const minimum = minimumByMode[merged.ui.mode] ?? minimumByMode.compact;
     return {
         ...merged,
         ui: {
@@ -81,14 +122,32 @@ export function getConfig() {
             mode: 'compact',
             clickThrough: false,
             bounds: {
-                width: Math.max(merged.ui.bounds.width, minimum.width),
-                height: Math.max(merged.ui.bounds.height, minimum.height)
+                width: Math.max(merged.ui.bounds.width, 420),
+                height: Math.max(merged.ui.bounds.height, 360)
             }
         }
     };
 }
+
 export function updateConfig(patch) {
     const current = getConfig();
+    const nextUi = {
+        ...current.ui,
+        ...patch.ui,
+        bounds: {
+            ...current.ui.bounds,
+            ...(patch.ui?.bounds ?? {})
+        }
+    };
+    if (patch.ui?.providerOrder !== undefined) {
+        nextUi.providerOrder = normalizeProviderOrder(patch.ui.providerOrder);
+    }
+    if (patch.ui?.collapsed !== undefined) {
+        nextUi.collapsed = normalizeCollapsed(patch.ui.collapsed);
+    }
+    if (patch.ui?.miniMode !== undefined) {
+        nextUi.miniMode = Boolean(patch.ui.miniMode);
+    }
     const next = {
         ...current,
         ...patch,
@@ -100,14 +159,7 @@ export function updateConfig(patch) {
             ...current.api,
             ...patch.api
         },
-        ui: {
-            ...current.ui,
-            ...patch.ui,
-            bounds: {
-                ...current.ui.bounds,
-                ...(patch.ui?.bounds ?? {})
-            }
-        },
+        ui: nextUi,
         thresholds: {
             ...current.thresholds,
             ...patch.thresholds
@@ -120,4 +172,3 @@ export function updateConfig(patch) {
     configStore.set(next);
     return next;
 }
-//# sourceMappingURL=store.js.map
