@@ -16,6 +16,34 @@ Codex refreshes every 5 minutes, Muse Code every 10 minutes, and Antigravity/Cla
 
 Credit balances show up to two decimal places. Hover over the number for the full value. Antigravity shows remaining percentages and reset times for each model group (such as Gemini Models and Claude and GPT models). Unsubscribed services such as Muse Code automatically collapse into a single compact row unless expanded manually. / Codexのクレジット残高は小数第2位まで表示し、数値にマウスを重ねると全桁を確認できます。Antigravityはモデルグループごと（Gemini Models、Claude and GPT models など）の5時間枠・週間枠を表示します。Muse Codeなど未契約のサービスは手動で開かない限り自動で1行に折りたたまれます。
 
+## How it works & detailed operations guide / 仕組みと詳しい操作ガイド（図表）
+
+### 1. Read-only quota flow & supported providers / 4サービスの残量取得ルートと対応条件
+
+![Read-only quota flow and security boundaries for Codex, Antigravity, Claude and Muse Code / 4サービスの残量取得ルートと安全境界](docs/assets/guide-architecture.png)
+
+| Service / サービス | Read-only source / 取得ルート | Auto-refresh / 自動更新 | Displayed quotas / 表示内容 | Requirements & notes / 必要条件・備考 |
+| --- | --- | --- | --- | --- |
+| **Codex** | `codex app-server` (`account/rateLimits/read`) | Every 5 min / 5分ごと | 5h window, weekly window, reset times, credit balance | Codex Desktop or Codex CLI signed in / ログイン済みで利用可 |
+| **Antigravity** | `agy usage --json` | Every 15 min / 15分ごと | Per-model-group 5h & weekly windows (Gemini / Claude & GPT) | Google Antigravity CLI (`agy`) signed in / ログイン済みで利用可 |
+| **Claude** | Official OAuth usage API (`api.anthropic.com/api/oauth/usage`) | Every 15 min / 15分ごと | 5h window, weekly window, reset times | Claude paid plan (`Pro / Max / Ultra`) signed in to Claude Code (included in Claude app plan) / Claude有料プラン込み |
+| **Muse Code** | `muse usage --json` (Windows / WSL Ubuntu) | Every 10 min / 10分ごと | 5h window, weekly window, reset times | Requires Muse Code plan (auto-collapses if unsubscribed). **Meta's consumer Muse desktop app subscription is separate and currently has no public API/CLI to read remaining quota.** / Muse Code専用プラン向け（未契約時は自動折りたたみ。Museデスクトップ版のサブスク残量取得手段は現在未提供） |
+
+### 2. Quick start, buttons & display modes / 導入手順・ボタン操作・画面モード一覧
+
+![Quick start steps, button/shortcut table and 3 display modes / 導入手順とボタン・画面モード操作ガイド](docs/assets/guide-operations.png)
+
+| Control / 操作・ボタン | Action / 動作 | Notes / 使いどころ |
+| --- | --- | --- |
+| **Mini / 小型** | Switch to graphical dark HUD bar (~72 px tall) / 円形リングゲージ付きのダークHUD小型バーへ切替 | Collapsed providers are hidden automatically and bar width shrinks to fit / 折りたたみ中のサービスは自動で省略・幅最適化 |
+| **⤢ 展開** or click any gauge | Return to full view / 通常画面へ復帰 | Auto-fits window height to show all expanded cards cleanly with no wasted margin / 全カードが収まる高さへ自動フィット |
+| **▾ / ▸** (left of service badge) | Collapse / expand a service / 任意サービスの折りたたみ・展開 | Persisted across restarts; collapsed rows still show compact `%` chips / 設定保存・折りたたみ中も％チップ表示 |
+| **↑ / ↓** (top-right of card) | Reorder services / 表示順の上下入れ替え | Persisted; also controls Mini bar order and tray priority / 小型バー・トレイ優先順にも連動 |
+| **Sign in / ログイン** (when needed) | Windowless browser sign-in / 黒窓なしブラウザー認証 | Runs official CLI hidden, opens browser, shows code inline, auto-refreshes / 認証完了後に自動で残量再取得 |
+| **Pin / 最前面** | Toggle always-on-top / 常に最前面表示を切替 | Persisted across restarts / 次回起動時も維持 |
+| **Refresh / 更新** (`↻` in Mini) | Fetch all providers immediately / 全サービスを今すぐ並列再取得 | Each service updates independently / 遅いサービスを待たずに順次反映 |
+| **×** or **`Ctrl+Shift+U`** | Hide to / show from system tray / トレイへ収納・再表示 | Tray icon dynamically draws live `%` + bar; right-click tray → **Quit / 終了** to exit / 収納中もトレイで％確認、終了は右クリック→終了 |
+
 ## Missing information / 取得できない情報
 
 ![One usage window and an unavailable credit balance with sample values / 利用枠が一つだけ取得でき、残高が表示できない場合の例（サンプル値）](docs/assets/availability-screen.png)

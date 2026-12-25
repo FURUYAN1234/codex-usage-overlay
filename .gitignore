@@ -31,6 +31,8 @@
 !/docs/assets/thumbnail.png
 !/docs/assets/app-screen.png
 !/docs/assets/mini-screen.png
+!/docs/assets/guide-architecture.png
+!/docs/assets/guide-operations.png
 !/docs/assets/availability-screen.png
 node_modules/
 release/
