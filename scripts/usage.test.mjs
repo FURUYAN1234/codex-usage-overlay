@@ -8,6 +8,10 @@ let api = {};
 try { api = await import('../dist/monitor/account-usage.js'); } catch (error) {
   if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
 }
+let agApi = {};
+try { agApi = await import('../dist/monitor/antigravity-usage.js'); } catch (error) {
+  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+}
 const implementation = () => assert.equal(typeof api.normalizeUsage, 'function', 'account usage implementation is required');
 const now = Date.parse('2026-10-20T00:00:00Z');
 const response = (overrides = {}) => ({rateLimits: {limitId:'codex', planType:'pro', primary:{usedPercent:28,windowDurationMins:300,resetsAt:1792458000}, secondary:{usedPercent:62,windowDurationMins:10080,resetsAt:1792972800}, credits:{balance:'1250.5',hasCredits:true,unlimited:false}, ...overrides}});
@@ -207,4 +211,145 @@ test('public error messages distinguish transport failures and never forward arb
   assert.equal(api.usageErrorMessage(new api.UsageReadError('timeout')),'Request timed out / 取得がタイムアウトしました');
   assert.equal(api.usageErrorMessage({code:'network',message:'secret-account-token'}),'Could not read usage data / 残量データを確認できませんでした');
   assert.equal(api.usageErrorMessage(new Error('secret-account-token')),'Could not read usage data / 残量データを確認できませんでした');
+});
+
+const agPayload = (overrides = {}) => ({
+  conversation_id: 'private-conv-id',
+  status: 'SUCCESS',
+  command: {
+    name: 'usage',
+    data: {
+      groups: [
+        {
+          name: 'Gemini Models',
+          buckets: [
+            { id: 'gemini-weekly', window: 'weekly', remaining_fraction: 0.9732, reset_time: '2026-12-28T00:30:10Z' },
+            { id: 'gemini-5h', window: '5h', remaining_fraction: 0.8928, reset_time: '2026-12-25T06:33:14Z' }
+          ]
+        },
+        {
+          name: 'Claude and GPT models',
+          buckets: [
+            { id: '3p-weekly', window: 'weekly', remaining_fraction: 1 },
+            { id: '3p-5h', window: '5h', remaining_fraction: 1 }
+          ]
+        }
+      ]
+    }
+  },
+  ...overrides
+});
+
+function fakeAgySpawn(plans) {
+  const calls = [];
+  let index = 0;
+  return {
+    calls,
+    spawnProcess(command, args) {
+      const plan = plans[Math.min(index++, plans.length - 1)];
+      calls.push({ command, args });
+      const child = new EventEmitter();
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      child.killed = false;
+      child.kill = () => {
+        child.killed = true;
+        if (plan.refuseKill) return false;
+        queueMicrotask(() => child.emit('exit', null));
+        return true;
+      };
+      if (plan.mode === 'hang') return child;
+      queueMicrotask(() => {
+        if (plan.stdout) child.stdout.write(plan.stdout);
+        if (plan.stderr) child.stderr.write(plan.stderr);
+        child.emit('exit', plan.code ?? 0);
+      });
+      return child;
+    }
+  };
+}
+
+test('Antigravity usage normalizes 5h and weekly windows and strips unrelated metadata', () => {
+  const result = agApi.normalizeAntigravityUsage(agPayload(), now);
+  assert.equal(result.buckets.length, 2);
+  assert.equal(result.buckets[0].title, 'Gemini Models');
+  assert.equal(result.buckets[0].primary.label, '5-hour window / 5時間枠');
+  assert.equal(result.buckets[0].primary.remainingPercent, 89.3);
+  assert.equal(result.buckets[0].secondary.label, 'Weekly window / 週間枠');
+  assert.equal(result.buckets[0].secondary.remainingPercent, 97.3);
+  assert.equal(result.buckets[0].primary.resetsAt, Math.floor(Date.parse('2026-12-25T06:33:14Z') / 1000));
+  assert.equal(result.buckets[1].primary.remainingPercent, 100);
+  assert.equal(result.buckets[1].primary.resetsAt, null);
+  assert.equal(/private-conv-id/.test(JSON.stringify(result)), false);
+});
+
+test('Antigravity invalid remaining_fraction never becomes 100 percent', () => {
+  for (const bad of [undefined, null, '', NaN, -0.01, 1.01, '0.5', Infinity]) {
+    const payload = agPayload({
+      command: { name: 'usage', data: { groups: [{ name: 'Gemini Models', buckets: [{ window: '5h', remaining_fraction: bad }] }] } }
+    });
+    const result = agApi.normalizeAntigravityUsage(payload, now);
+    assert.equal(result.buckets[0].primary, null);
+  }
+  assert.throws(() => agApi.normalizeAntigravityUsage({ status: 'ERROR' }, now));
+  assert.throws(() => agApi.normalizeAntigravityUsage({ status: 'SUCCESS', command: { name: 'usage', data: { groups: [] } } }, now));
+});
+
+test('Antigravity transport passes only read-only usage --json args and retries transient timeout once', async () => {
+  const runner = fakeAgySpawn([
+    { code: 1, stderr: 'Error: retrieving quota summary: context deadline exceeded\n' },
+    { code: 0, stdout: JSON.stringify(agPayload()) + '\n' }
+  ]);
+  const result = await agApi.readAntigravityUsage({
+    executable: 'agy-fixture',
+    spawnProcess: runner.spawnProcess,
+    timeoutMs: 1000,
+    overallTimeoutMs: 2000,
+    retryDelayMs: 1
+  });
+  assert.equal(runner.calls.length, 2);
+  assert.deepEqual(runner.calls[0].args, ['usage', '--json']);
+  assert.equal(result.buckets[0].primary.remainingPercent, 89.3);
+});
+
+test('Antigravity auth error is never retried and never exposes secret text', async () => {
+  const runner = fakeAgySpawn([
+    { code: 1, stderr: '401 Unauthorized: secret-oauth-token\n' }
+  ]);
+  await assert.rejects(
+    agApi.readAntigravityUsage({
+      executable: 'agy-fixture',
+      spawnProcess: runner.spawnProcess,
+      timeoutMs: 1000,
+      overallTimeoutMs: 2000,
+      retryDelayMs: 1
+    }),
+    error => error.code === 'account' && !/secret-oauth-token/.test(error.message)
+  );
+  assert.equal(runner.calls.length, 1);
+});
+
+test('Antigravity timeout and abort terminate child process cleanly', async () => {
+  const timeoutRunner = fakeAgySpawn([{ mode: 'hang' }]);
+  await assert.rejects(
+    agApi.readAntigravityUsage({
+      executable: 'agy-fixture',
+      spawnProcess: timeoutRunner.spawnProcess,
+      timeoutMs: 25,
+      overallTimeoutMs: 30,
+      maxAttempts: 1
+    }),
+    error => error.code === 'timeout'
+  );
+  const controller = new AbortController();
+  const abortRunner = fakeAgySpawn([{ mode: 'hang' }]);
+  const pending = agApi.readAntigravityUsage({
+    executable: 'agy-fixture',
+    spawnProcess: abortRunner.spawnProcess,
+    timeoutMs: 1000,
+    overallTimeoutMs: 2000,
+    signal: controller.signal
+  });
+  controller.abort();
+  await assert.rejects(pending, error => error.code === 'cancelled');
 });

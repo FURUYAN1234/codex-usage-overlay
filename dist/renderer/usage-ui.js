@@ -1,4 +1,4 @@
-let state={data:null,refreshing:true,error:null,pinned:true};
+let state={data:null,refreshing:true,error:null,pinned:true,antigravity:{data:null,refreshing:true,error:null}};
 const $=selector=>document.querySelector(selector);
 const numbers=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1});
 const resetTime=new Intl.DateTimeFormat('en-GB',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -18,12 +18,11 @@ function element(tag,className,text){
   if(text!=null)node.textContent=text;
   return node;
 }
-function quotaCard(value){
+function quotaCard(value,pending){
   const card=element('article','quota');
   card.dataset.level=!value?'unknown':value.remainingPercent<=10?'danger':value.remainingPercent<=20?'warning':'ok';
   card.append(element('h2',null,value?.label||'Usage window / 利用枠'));
 
-  const pending=!state.data&&state.refreshing;
   const amount=element('p','amount');
   amount.append(element('span','number',value?numbers.format(value.remainingPercent):pending?'Checking… / 確認中…':unavailable));
   if(value)amount.append(element('span','unit','%'));
@@ -45,24 +44,27 @@ function quotaCard(value){
   card.append(reset);
   return card;
 }
-function render(){
-  const buckets=$('#buckets');
-  buckets.replaceChildren();
-  const items=state.data?.buckets||[{id:'codex',title:'Codex',primary:null,secondary:null}];
+function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=false){
+  container.replaceChildren();
+  const items=data?.buckets||[fallbackBucket];
+  const pending=!data&&refreshing;
   for(const bucket of items){
     const section=element('section','bucket');
-    if(items.length>1)section.append(element('h2','bucket-title',bucket.title));
+    if(alwaysShowTitle||items.length>1)section.append(element('h2','bucket-title',bucket.title));
     const grid=element('div','quota-grid');
     const windows=[bucket.primary,bucket.secondary].filter(Boolean);
-    if(windows.length===0)grid.append(quotaCard(null));
-    else for(const value of windows)grid.append(quotaCard(value));
+    if(windows.length===0)grid.append(quotaCard(null,pending));
+    else for(const value of windows)grid.append(quotaCard(value,pending));
     grid.classList.toggle('single',windows.length<2);
     section.append(grid);
-    if(state.data&&windows.length<2){
+    if(data&&windows.length<2){
       section.append(element('p','availability','Other usage windows are unavailable. / その他の利用枠の情報は提供されていません。'));
     }
-    buckets.append(section);
+    container.append(section);
   }
+}
+function render(){
+  renderBuckets($('#buckets'),state.data,state.refreshing,{id:'codex',title:'Codex',primary:null,secondary:null},false);
 
   const credit=state.data?.credits,value=$('#credits'),note=$('#credit-note');
   value.classList.toggle('unknown',credit?.kind!=='balance');
@@ -82,21 +84,42 @@ function render(){
   }
 
   $('#plan').textContent=state.data?.plan?state.data.plan.replace(/^./,x=>x.toUpperCase()):'';
-  $('#pin').setAttribute('aria-pressed',String(state.pinned));
-  $('#refresh').disabled=state.refreshing;
-  $('#refresh').textContent=state.refreshing?'Refreshing… / 更新中…':'Refresh / 更新';
   const error=$('#error');
   error.hidden=!state.error;
   const nextStep=state.data?'Showing the last values. / 前回取得した値を表示しています。':'Use Refresh to try again. / 「更新」で再取得できます。';
   error.textContent=state.error?`${state.error}\n${nextStep}`:'';
+
+  const ag=state.antigravity||{data:null,refreshing:false,error:null};
+  renderBuckets($('#ag-buckets'),ag.data,ag.refreshing,{id:'antigravity',title:'Antigravity',primary:null,secondary:null},Boolean(ag.data));
+  const agError=$('#ag-error');
+  agError.hidden=!ag.error;
+  const agNextStep=ag.data?'Showing the last values. / 前回取得した値を表示しています。':'Use Refresh to try again. / 「更新」で再取得できます。';
+  agError.textContent=ag.error?`${ag.error}\n${agNextStep}`:'';
+
+  $('#pin').setAttribute('aria-pressed',String(state.pinned));
+  const busy=Boolean(state.refreshing||ag.refreshing);
+  $('#refresh').disabled=busy;
+  $('#refresh').textContent=busy?'Refreshing… / 更新中…':'Refresh / 更新';
   renderStatus();
 }
 function renderStatus(){
   const status=$('#status');
-  if(state.refreshing){status.textContent='Checking usage… / 残量を確認しています…';return;}
-  if(!state.data){status.textContent='No data yet / まだ取得できていません';return;}
-  const date=new Date(state.data.updatedAt);
-  const stale=state.error||Date.now()-date.getTime()>600000;
-  status.textContent=`${stale?'Last values / 前回の値':'Updated / 取得済み'} · ${updateTime.format(date)}`;
+  if(state.refreshing){status.textContent='Checking usage… / 残量を確認しています…';}
+  else if(!state.data){status.textContent='No data yet / まだ取得できていません';}
+  else{
+    const date=new Date(state.data.updatedAt);
+    const stale=state.error||Date.now()-date.getTime()>600000;
+    status.textContent=`${stale?'Last values / 前回の値':'Updated / 取得済み'} · ${updateTime.format(date)}`;
+  }
+
+  const ag=state.antigravity||{data:null,refreshing:false,error:null};
+  const agStatus=$('#ag-status');
+  if(ag.refreshing){agStatus.textContent='Checking… / 確認中…';}
+  else if(!ag.data){agStatus.textContent=ag.error?'Unavailable / 取得不可':'';}
+  else{
+    const date=new Date(ag.data.updatedAt);
+    const stale=ag.error||Date.now()-date.getTime()>1200000;
+    agStatus.textContent=`${stale?'Last values / 前回の値':'Updated / 取得済み'} · ${updateTime.format(date)}`;
+  }
 }
 render();
