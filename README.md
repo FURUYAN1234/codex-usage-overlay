@@ -1,4 +1,6 @@
-# Codex Usage / Codex 残量
+# AI Usage / 残量（旧：Codex Usage）
+
+> **Note / お知らせ**: Renamed from **Codex Usage / Codex 残量** to **AI Usage / 残量**. The GitHub repository URL (`codex-usage-overlay`) and executable filename (`Codex Usage.exe`) remain unchanged so existing links and startup shortcuts continue to work. / 複数AI対応に伴い表示名を **AI Usage / 残量** へ変更しました（既存リンク・自動起動ショートカット保護のため、リポジトリURLと実行ファイル名 `Codex Usage.exe` はそのまま維持しています）。
 
 [Illustrated guide / 個別解説](https://note.com/happy_duck780/n/n98e53f17d74a)
 
