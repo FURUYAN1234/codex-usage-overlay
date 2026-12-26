@@ -17,6 +17,7 @@
 !/dist/monitor/antigravity-usage.js
 !/dist/monitor/muse-usage.js
 !/dist/monitor/claude-usage.js
+!/dist/monitor/claude-statusline-helper.cjs
 !/dist/config/
 !/dist/config/store.js
 !/dist/renderer/
@@ -27,12 +28,15 @@
 !/scripts/usage.test.mjs
 !/scripts/verify_package.py
 !/docs/
+!/docs/AI_Usage_Manual_JA.pdf
 !/docs/assets/
 !/docs/assets/thumbnail.png
 !/docs/assets/app-screen.png
 !/docs/assets/mini-screen.png
 !/docs/assets/guide-architecture.png
+!/docs/assets/guide-claude-statusline.png
 !/docs/assets/guide-operations.png
+!/docs/assets/manual-pdf-button.png
 !/docs/assets/availability-screen.png
 node_modules/
 release/

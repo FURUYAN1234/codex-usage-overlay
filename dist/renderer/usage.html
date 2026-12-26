@@ -5,13 +5,29 @@
 <title>Codex Usage / Codex 残量</title><link rel="stylesheet" href="./usage.css">
 </head><body>
 <header class="titlebar" id="full-header">
-  <div class="title-left"><span class="brand" aria-hidden="true">AI</span><h1>AI Usage / <span lang="ja">残量</span></h1></div>
+  <div class="title-left"><span class="brand" aria-hidden="true">AI</span><h1>AI Usage</h1></div>
   <div class="window-actions">
-    <button id="mini-toggle" type="button" title="Mini compact bar / 小型モード">Mini / <span lang="ja">小型</span></button>
-    <button id="pin" type="button" aria-pressed="true" title="Always on top / 常に手前に表示">Pin / <span lang="ja">最前面</span></button>
-    <button id="hide" type="button" title="Hide to tray / トレイに収納" aria-label="Hide to tray / トレイに収納">×</button>
+    <button id="manual" type="button" title="Open Manual PDF / 詳細マニュアルPDFを開く">PDF</button>
+    <button id="mini-toggle" type="button" title="Mini compact bar / 小型モード">小型</button>
+    <button id="pin" type="button" aria-pressed="true" title="Always on top / 常に最前面表示を切替">最前面 ON</button>
+    <button id="app-menu" type="button" aria-expanded="false" aria-controls="app-menu-popover" title="Re-sign in & settings / 再ログイン・設定">設定</button>
+    <span class="win-sep" aria-hidden="true"></span>
+    <button id="minimize" class="win-ctrl" type="button" title="Minimize / 最小化" aria-label="Minimize / 最小化"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    <button id="maximize" class="win-ctrl" type="button" title="Maximize / 最大化" aria-label="Maximize / 最大化"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="1.6" y="1.6" width="8.8" height="8.8" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    <button id="hide" class="win-ctrl win-close" type="button" title="Hide to tray / トレイに収納" aria-label="Hide to tray / トレイに収納"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.25"/><line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" stroke-width="1.25"/></svg></button>
   </div>
 </header>
+
+<div id="app-menu-popover" class="menu-popover" hidden role="menu" aria-label="Re-sign in and settings / 再ログイン・設定">
+  <div class="menu-group-label">Re-sign in / 再ログイン（アカウント切替）</div>
+  <button type="button" class="menu-item" role="menuitem" data-relogin="codex">Codex 再ログイン / Re-sign in</button>
+  <button type="button" class="menu-item" role="menuitem" data-relogin="antigravity">Antigravity 再ログイン / Re-sign in</button>
+  <button type="button" class="menu-item" role="menuitem" data-relogin="muse">Muse Code 再ログイン / Re-sign in</button>
+  <div class="menu-note">※Claude のログイン切替は Claude Code CLI 側で行います</div>
+  <div class="menu-sep"></div>
+  <button type="button" class="menu-item" role="menuitem" id="menu-claude-toggle">Claude statusLine 連携設定 / 解除</button>
+  <button type="button" class="menu-item" role="menuitem" id="menu-quit">Quit / アプリを終了</button>
+</div>
 
 <section id="mini-bar" class="mini-bar" hidden aria-label="Compact usage summary / 小型残量バー">
   <div id="mini-chips" class="mini-chips"></div>
@@ -29,7 +45,7 @@
 <footer id="full-footer">
   <div>
     <p id="status" role="status">Connecting… / 接続しています…</p>
-    <p class="interval">Auto: Codex 5m · Muse 10m · AG/Claude 15m / <span lang="ja">自動更新</span></p>
+    <p class="interval">Auto: Codex 5m · Muse 10m · AG 15m · Claude statusLine / <span lang="ja">自動更新</span></p>
   </div>
   <button id="refresh" class="refresh" type="button">Refresh / 更新</button>
 </footer>

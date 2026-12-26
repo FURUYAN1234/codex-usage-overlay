@@ -13,6 +13,7 @@ PLATFORM = "windows-x64"
 REQUIRED = {
     "Codex Usage.exe", "resources/app.asar", "README.md",
     "FURU-LICENSE.txt", "LICENSE.electron.txt", "LICENSES.chromium.html",
+    "docs/AI_Usage_Manual_JA.pdf",
     "docs/assets/app-screen.png", "docs/assets/availability-screen.png",
 }
 
@@ -47,8 +48,11 @@ def build():
     files = tree(output / "win-unpacked")
     files.update({"README.md": ROOT / "README.md", "FURU-LICENSE.txt": ROOT / "LICENSE"})
     files.update({f"docs/{name}": path for name, path in tree(ROOT / "docs").items()
-                  if name in {"assets/app-screen.png", "assets/mini-screen.png",
-                              "assets/availability-screen.png", "assets/thumbnail.png"}})
+                  if name in {"AI_Usage_Manual_JA.pdf",
+                              "assets/app-screen.png", "assets/mini-screen.png",
+                              "assets/availability-screen.png", "assets/thumbnail.png",
+                              "assets/guide-architecture.png", "assets/guide-claude-statusline.png",
+                              "assets/guide-operations.png", "assets/manual-pdf-button.png"}})
     require_runtime(files)
     manifest = {"version": version, "platform": PLATFORM, "files": inventory(files)}
     archive_path = output / f"CodexUsage-v{version}-{PLATFORM}.zip"

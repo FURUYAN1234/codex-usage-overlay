@@ -4,7 +4,9 @@
 
 [Illustrated guide / 個別解説](https://note.com/happy_duck780/n/n98e53f17d74a)
 
-[Download source ZIP for Windows / Windows用ソースZIPを取得](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub repository / GitHubリポジトリ](https://github.com/FURUYAN1234/codex-usage-overlay)
+[![AI Usage 詳細マニュアル（PDF） / Detailed User Manual PDF](docs/assets/manual-pdf-button.png)](docs/AI_Usage_Manual_JA.pdf)
+
+[Download source ZIP for Windows / Windows用ソースZIPを取得](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub repository / GitHubリポジトリ](https://github.com/FURUYAN1234/codex-usage-overlay) · [Detailed Manual PDF / 詳細マニュアルPDF](docs/AI_Usage_Manual_JA.pdf)
 
 A small Windows overlay for Codex, Antigravity, Muse Code, and Claude usage limits, reset times, and Codex credit balances. Supports collapsible cards, provider reordering, a graphical dark HUD mini mode, dynamic tray percentage icons, and auto-fit window height. The window and system tray show English and Japanese together. / Codex・Antigravity・Muse Code・Claudeの利用枠の残り、リセット予定時刻、Codexのクレジット残高を小さなWindowsウィンドウでまとめて確認できます。サービス別の折りたたみ・並び替え・グラフィカルな小型HUDバー・トレイ％アイコン・自動高さフィットに対応し、ウィンドウとトレイは英日併記です。
 
@@ -14,7 +16,7 @@ A small Windows overlay for Codex, Antigravity, Muse Code, and Claude usage limi
 
 ![Graphical dark HUD mini mode with ring gauges / 円形リングゲージ付きの小型HUDモード（サンプル値）](docs/assets/mini-screen.png)
 
-Codex refreshes every 5 minutes, Muse Code every 10 minutes, and Antigravity/Claude every 15 minutes in parallel, so each provider updates independently without blocking others. Use **Refresh / 更新** to fetch immediately, **↑ / ↓** to reorder providers, **▾ / ▸** to collapse unused services, **Mini / 小型** to switch to the compact ring-gauge HUD bar, and **Pin / 最前面** to keep the overlay above other windows. The × button hides it to the system tray (showing the live remaining `%` on the tray icon and taskbar title). To exit, right-click the tray icon and select **Quit / 終了**. / Codexは5分ごと、Muse Codeは10分ごと、Antigravity・Claudeは15分ごとに並列・独立して自動更新します。「更新」で今すぐ再取得、`↑ / ↓` で表示順の変更、`▾ / ▸` で未加入サービスの折りたたみ、`Mini / 小型` でリングゲージ付きの小型HUDバーへの切替、`Pin / 最前面` で常に手前表示ができます。×でトレイに収納してもトレイアイコンやタイトルに残り％が表示され、終了するときはトレイアイコンを右クリックして「終了」を選びます。
+Codex refreshes every 5 minutes, Muse Code every 10 minutes, and Antigravity every 15 minutes in parallel, while Claude updates locally in real time via Claude Code's official `statusLine` (`rate_limits`) without reading credentials or calling Anthropic APIs. Use **Refresh / 更新** to fetch immediately, **↑ / ↓** to reorder providers, **▾ / ▸** to collapse unused services, **小型** to switch to the compact ring-gauge HUD bar, **最前面 ON / OFF** to toggle always-on-top (vivid blue when ON), and **設定** for re-sign in or Claude integration settings. Standard Windows controls (`─` minimize to taskbar, `□`/`❐` maximize/restore, `×` hide to tray) are on the top-right. To exit, open **設定** → **Quit / アプリを終了** or right-click the tray icon and select **Quit / 終了**. / Codexは5分ごと、Muse Codeは10分ごと、Antigravityは15分ごとに並列・独立して自動更新し、ClaudeはClaude Code公式の`statusLine`（`rate_limits`）から認証情報不使用・API通信なしのローカル連動でリアルタイム反映します。「更新」で今すぐ再取得、`↑ / ↓` で表示順の変更、`▾ / ▸` で未加入サービスの折りたたみ、`小型` でリングゲージ付きの小型HUDバーへの切替、`最前面 ON / OFF` で常に手前表示の切替（ON時は青色ハイライト）、`設定` から再ログインやClaude連携設定が行えます。右上の `─`（タスクバーへ最小化）・`□`/`❐`（最大化／元に戻す）はWindows標準仕様に準拠し、`×` でトレイに収納してもトレイアイコンやタイトルに残り％が表示されます。終了するときは「設定」またはトレイ右クリックから「終了」を選びます。
 
 Credit balances show up to two decimal places. Hover over the number for the full value. Antigravity shows remaining percentages and reset times for each model group (such as Gemini Models and Claude and GPT models). Unsubscribed services such as Muse Code automatically collapse into a single compact row unless expanded manually. / Codexのクレジット残高は小数第2位まで表示し、数値にマウスを重ねると全桁を確認できます。Antigravityはモデルグループごと（Gemini Models、Claude and GPT models など）の5時間枠・週間枠を表示します。Muse Codeなど未契約のサービスは手動で開かない限り自動で1行に折りたたまれます。
 
@@ -28,23 +30,38 @@ Credit balances show up to two decimal places. Hover over the number for the ful
 | --- | --- | --- | --- | --- |
 | **Codex** | `codex app-server` (`account/rateLimits/read`) | Every 5 min / 5分ごと | 5h window, weekly window, reset times, credit balance | Codex Desktop or Codex CLI signed in / ログイン済みで利用可 |
 | **Antigravity** | `agy usage --json` | Every 15 min / 15分ごと | Per-model-group 5h & weekly windows (Gemini / Claude & GPT) | Google Antigravity CLI (`agy`) signed in / ログイン済みで利用可 |
-| **Claude** | Official OAuth usage API (`api.anthropic.com/api/oauth/usage`) | Every 15 min / 15分ごと | 5h window, weekly window, reset times | Claude paid plan (`Pro / Max / Ultra`) signed in to Claude Code (included in Claude app plan) / Claude有料プラン込み |
+| **Claude** | Official Claude Code CLI `statusLine` (`rate_limits`, local cache only) | Live when using Claude Code CLI / ターミナル版 Claude Code CLI 稼働時に連動 | 5h window, weekly window, reset times | Requires terminal **Claude Code CLI v2.1.80+** on a Claude paid plan (`Pro / Max / Ultra`) with `statusLine` enabled. **Claude Desktop's regular chat UI alone does not invoke `statusLine`, and AI Usage does not open browser login or read credentials.** / ターミナル版 **Claude Code CLI（v2.1.80 以上）**＋Claude有料プラン向け（認証情報不使用・API送信なし・既存`statusLine`保護。**Claude デスクトップアプリの通常チャットだけでは更新されません**） |
 | **Muse Code** | `muse usage --json` (Windows / WSL Ubuntu) | Every 10 min / 10分ごと | 5h window, weekly window, reset times | Requires Muse Code plan (auto-collapses if unsubscribed). **Meta's consumer Muse desktop app subscription is separate and currently has no public API/CLI to read remaining quota.** / Muse Code専用プラン向け（未契約時は自動折りたたみ。Museデスクトップ版のサブスク残量取得手段は現在未提供） |
 
-### 2. Quick start, buttons & display modes / 導入手順・ボタン操作・画面モード一覧
+### 2. Claude Code `statusLine` setup guide (3 steps) / Claude 残量連携の3ステップ図解
+
+![Step-by-step visual guide for Claude Code official statusLine rate limit sync / Claude Code 公式 statusLine 連携の3ステップ手順図解](docs/assets/guide-claude-statusline.png)
+
+To comply with Anthropic's Authentication and Credential Use policy, AI Usage **never reads Claude OAuth tokens or calls Anthropic APIs directly**. Instead, it receives 5-hour and weekly quotas locally from Claude Code CLI's official `statusLine` (`rate_limits`, requires **Claude Code CLI v2.1.80+**).
+- **Step 1**: Click **Auto-update Claude CLI & Restart** (if `< v2.1.80`) or **Enable Claude statusLine** inside the Claude card.
+- **Step 2**: Click **Open Claude Code** (or use terminal Claude Code CLI normally). If not yet signed in, complete sign-in to your Claude paid plan (`Pro/Max/Ultra`) inside Claude Code.
+- **Step 3**: On first launch only, press `↓` → `Enter` on **`Yes, I trust this folder`**, then type a short message (e.g. `hi`) and press `Enter`. As soon as Claude replies, the 5-hour & weekly remaining `%` and reset times appear automatically in AI Usage. *(Note: Claude Desktop's regular chat UI alone does not invoke `statusLine`.)*
+
+Anthropic 公式の認証規定に準拠するため、AI Usage は Claude の認証トークンや残量 API に一切アクセスせず、**ターミナル版 Claude Code CLI（v2.1.80 以上）の公式 `statusLine`** から残量データだけをローカル受信します。
+- **手順 1**: Claude カード内の **「CLIを自動更新して再起動」**（v2.1.80 未満時）または **「連携を設定」** を押します。
+- **手順 2**: **「ターミナルで Claude Code を起動」** を押します（未ログインの場合は、開いた Claude Code 側の案内に従って有料プランでログインしてください。普段からターミナル版 Claude Code を使っている方は通常通り使うだけで自動更新されます）。
+- **手順 3**: 黒い画面が出たら、初回のみ **`↓` キー → `Enter`** で **`Yes, I trust this folder`** を選び、入力欄に **`hi`** など一言だけ打って `Enter` を押します。返答が出た瞬間に AI Usage へ 5時間枠・週間枠％とリセット時刻が自動反映されます。（※Claude デスクトップアプリの通常チャット画面だけでは `statusLine` が動かないため更新されません。）
+
+### 3. Quick start, buttons & display modes / 導入手順・ボタン操作・画面モード一覧
 
 ![Quick start steps, button/shortcut table and 3 display modes / 導入手順とボタン・画面モード操作ガイド](docs/assets/guide-operations.png)
 
 | Control / 操作・ボタン | Action / 動作 | Notes / 使いどころ |
 | --- | --- | --- |
-| **Mini / 小型** | Switch to graphical dark HUD bar (~72 px tall) / 円形リングゲージ付きのダークHUD小型バーへ切替 | Collapsed providers are hidden automatically and bar width shrinks to fit / 折りたたみ中のサービスは自動で省略・幅最適化 |
-| **⤢ 展開** or click any gauge | Return to full view / 通常画面へ復帰 | Auto-fits window height to show all expanded cards cleanly with no wasted margin / 全カードが収まる高さへ自動フィット |
+| **PDF** (top bar or tray) | Open detailed 4-page PDF manual / 詳細マニュアルPDFを開く | Opens bundled `AI_Usage_Manual_JA.pdf` in a foreground Edge/Chrome window / 同梱の4ページ解説PDFを前面のブラウザーウィンドウで表示 |
+| **小型** / **⤢ 展開** | Switch to graphical dark HUD bar (~72 px tall) / 円形リングゲージ付きのダークHUD小型バーと通常画面を切替 | Collapsed providers are hidden automatically and bar width shrinks to fit / 折りたたみ中のサービスは自動で省略・幅最適化 |
+| **最前面 ON / OFF** | Toggle always-on-top / 常に最前面表示を切替 | Vivid blue (`最前面 ON`) when active, muted gray (`最前面 OFF`) when off; persisted across restarts / ON時は青色ハイライトで一目で判別でき、次回起動時も維持 |
+| **設定** (top bar or tray) | Re-sign in, Claude `statusLine` toggle & Quit / 設定メニュー（再ログイン・アカウント切替・Claude連携・終了） | Re-sign in for Codex / Antigravity / Muse Code anytime (Claude sign-in is handled inside Claude Code CLI) / 画面右上の **設定**（またはトレイ右クリック）からいつでも再ログイン・Claude連携解除・終了が可能 |
 | **▾ / ▸** (left of service badge) | Collapse / expand a service / 任意サービスの折りたたみ・展開 | Persisted across restarts; collapsed rows still show compact `%` chips / 設定保存・折りたたみ中も％チップ表示 |
 | **↑ / ↓** (top-right of card) | Reorder services / 表示順の上下入れ替え | Persisted; also controls Mini bar order and tray priority / 小型バー・トレイ優先順にも連動 |
-| **Sign in / ログイン** (when needed) | Windowless browser sign-in / 黒窓なしブラウザー認証 | Runs official CLI hidden, opens browser, shows code inline, auto-refreshes / 認証完了後に自動で残量再取得 |
-| **Pin / 最前面** | Toggle always-on-top / 常に最前面表示を切替 | Persisted across restarts / 次回起動時も維持 |
 | **Refresh / 更新** (`↻` in Mini) | Fetch all providers immediately / 全サービスを今すぐ並列再取得 | Each service updates independently / 遅いサービスを待たずに順次反映 |
-| **×** or **`Ctrl+Shift+U`** | Hide to / show from system tray / トレイへ収納・再表示 | Tray icon dynamically draws live `%` + bar; right-click tray → **Quit / 終了** to exit / 収納中もトレイで％確認、終了は右クリック→終了 |
+| **─** / **□ (`❐`)** | Standard Windows minimize & maximize/restore / Windows標準の最小化・最大化／元に戻す | `─` minimizes to the taskbar; `□`/`❐` maximizes and restores freely / `─` でタスクバーへ最小化、`□`/`❐` で最大化・復元 |
+| **×** or **`Ctrl+Shift+U`** | Hide to / show from system tray / トレイへ収納・再表示 | Tray icon dynamically draws live `%` + bar; exit via **設定** or tray right-click → **Quit / 終了** / 収納中もトレイで％確認、終了は「設定」またはトレイ右クリック→終了 |
 
 ## Missing information / 取得できない情報
 
@@ -56,7 +73,7 @@ Interrupted Codex connections can trigger up to three read attempts per refresh 
 
 ## Getting started / 導入
 
-Requires 64-bit Windows and at least one supported tool signed in: Codex Desktop/CLI, Google Antigravity CLI (`agy`), Claude Code (Pro/Max/Ultra plan), or Muse Code CLI (`muse` on Windows or WSL Ubuntu; note that Meta's consumer Muse desktop app subscription is a separate contract and currently provides no public API or CLI to read its remaining quota). / Windowsの64bit環境と、対応ツールのいずれかのログイン状態が必要です：Codex Desktop/CLI、Google Antigravity CLI（`agy`）、Claude Code（Pro/Max/Ultra プラン）、Muse Code CLI（WindowsまたはWSL Ubuntu上の `muse`。なおコンシューマー向けMuseデスクトップアプリのサブスクは別契約であり、現在その残量を取得する公式手段は提供されていません）。
+Requires 64-bit Windows and at least one supported tool signed in: Codex Desktop/CLI, Google Antigravity CLI (`agy`), terminal Claude Code CLI **v2.1.80+** (Pro/Max/Ultra plan; note that Claude Desktop's regular chat UI alone does not invoke `statusLine`, and AI Usage never opens Claude browser login), or Muse Code CLI (`muse` on Windows or WSL Ubuntu; note that Meta's consumer Muse desktop app subscription is a separate contract and currently provides no public API or CLI to read its remaining quota). / Windowsの64bit環境と、対応ツールのいずれかのログイン状態が必要です：Codex Desktop/CLI、Google Antigravity CLI（`agy`）、ターミナル版 Claude Code CLI **v2.1.80 以上**（Pro/Max/Ultra プラン。Claude デスクトップアプリの通常チャット単体では `statusLine` が動かないため更新されず、AI Usage からブラウザー認証も開きません）、Muse Code CLI（WindowsまたはWSL Ubuntu上の `muse`。なおコンシューマー向けMuseデスクトップアプリのサブスクは別契約であり、現在その残量を取得する公式手段は提供されていません）。
 
 1. On Windows, install Node.js 22 or newer, then download and extract the [source ZIP / ソースZIP](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip). / WindowsでNode.js 22以上を用意し、ソースZIPを取得して展開します。
 2. Open PowerShell in the extracted project folder and run `npm ci` followed by `npm start`. For a previously packaged Windows ZIP, extract it and run `Codex Usage.exe` with its accompanying files. / 展開先でPowerShellを開き、`npm ci`、`npm start` の順に実行します。既にWindows用パッケージZIPをお持ちの場合は、全体を展開し、同梱ファイルと同じフォルダーの `Codex Usage.exe` を起動します。
@@ -70,7 +87,7 @@ Create a shortcut to `Codex Usage.exe`, press Win+R, open `shell:startup`, and p
 
 ## Data handling / データの扱い
 
-The app reads usage metadata strictly in read-only mode: Codex `app-server` (`account/rateLimits/read`), Antigravity (`agy usage --json`), Muse Code (`muse usage --json`), and Claude OAuth usage (`GET https://api.anthropic.com/api/oauth/usage` using local Claude Code credentials). Only normalized remaining percentages, reset times, plan tier labels, and Codex credit balances pass to the renderer; credentials, OAuth tokens, conversation logs, and raw backend errors are never exposed. / 各サービスの残量は読み取り専用でのみ取得します（Codex `account/rateLimits/read`、Antigravity `agy usage --json`、Muse Code `muse usage --json`、Claude 公式OAuth残量API）。整形済みの残り％・リセット時刻・プラン名・Codexクレジット残高だけを画面へ渡し、認証情報・トークン・会話ログ・生のエラー文面は一切画面へ渡しません。
+The app reads usage metadata strictly in read-only mode: Codex `app-server` (`account/rateLimits/read`), Antigravity (`agy usage --json`), Muse Code (`muse usage --json`), and Claude Code's official `statusLine` `rate_limits` via a local cache file (`%LOCALAPPDATA%\codex-usage-overlay\claude-rate-limits.json`). AI Usage never reads `~/.claude/.credentials.json` and never calls Anthropic APIs directly; existing custom `statusLine` settings in `~/.claude/settings.json` are never overwritten. Only normalized remaining percentages, reset times, plan tier labels, and Codex credit balances pass to the renderer; credentials, OAuth tokens, conversation logs, and raw backend errors are never exposed. / 各サービスの残量は読み取り専用でのみ取得します（Codex `account/rateLimits/read`、Antigravity `agy usage --json`、Muse Code `muse usage --json`、Claude Code 公式 `statusLine` の `rate_limits` ローカルキャッシュ）。Claude の認証ファイル（`~/.claude/.credentials.json`）の読み込みや Anthropic API への直接送信は一切行わず、`~/.claude/settings.json` に既存の独自 `statusLine` がある場合も上書きしません。整形済みの残り％・リセット時刻・プラン名・Codexクレジット残高だけを画面へ渡し、認証情報・トークン・会話ログ・生のエラー文面は一切画面へ渡しません。
 
 This is an unofficial app. Changes to provider responses or your environment may affect retrieval. / 非公式アプリです。各サービスの返却形式や利用環境が変わると、取得できなくなる場合があります。
 
@@ -88,13 +105,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.4.0-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.4.1-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.4.1 (2026-12-26)**: Replaced Claude's direct OAuth credential reading and `api.anthropic.com/api/oauth/usage` polling with Claude Code CLI's official `statusLine` (`rate_limits`, v2.1.80+) local integration to comply with Anthropic's authentication and credential use policy. Removed Claude credential access, Anthropic API requests, and Claude auth intermediation completely; added a local statusLine helper, safe opt-in setup/disable controls preserving existing `statusLine`/`hooks`, one-click Claude CLI auto-update & restart, real-time file watching, in-app **設定** menu (and tray submenu) for Codex/Antigravity/Muse Code **Re-sign in / 再ログイン**, vivid **最前面 ON / OFF** indicator, standard Windows **─** (minimize) / **□** (maximize/restore) controls, a 4-page Japanese PDF manual (`docs/AI_Usage_Manual_JA.pdf`) with dedicated header **PDF** button and README button, and compliance regression tests. / Anthropic公式の認証規定に準拠するため、Claudeの認証トークン直接読み込みおよび残量APIの15分ポーリングを完全に廃止し、Claude Code CLI（v2.1.80以上）公式の`statusLine`（`rate_limits`）による完全ローカル連携へ切り替えました。認証情報アクセスとAnthropic API直接送信を削除し、既存の独自`statusLine`や`hooks`を保護する安全な連携設定／解除、ワンクリックのClaude CLI自動更新＆再起動、ローカルキャッシュのリアルタイム監視、画面右上の「設定」メニュー（およびトレイ）からのCodex/Antigravity/Muse Code再ログイン機能、一目で判別できる「最前面 ON / OFF」表示、Windows標準仕様の最小化（`─`）・最大化／復元（`□`/`❐`）ボタン、ヘッダーの「PDF」ボタン付きの4ページ詳細マニュアルPDF、規約準拠の回帰テストを追加しています。
 - **v1.4.0 (2026-12-25)**: Added Muse Code (`muse usage --json`) and Claude Code (Pro/Max/Ultra OAuth usage API) monitoring alongside Codex and Antigravity; added per-provider collapse (with auto-collapse for unsubscribed Muse Code), provider reordering (`↑/↓`), graphical dark HUD Mini mode with SVG ring gauges and dual progress bars, auto-fit window height with content max-height cap, dynamic tray `%` badge icon and taskbar `%` title, and windowless browser sign-in flow. / Codex・Antigravityに加えてMuse Code（`muse usage --json`）とClaude Code（Pro/Max/Ultra 公式OAuth残量API）に対応しました。サービス別折りたたみ（Muse Code未契約時の自動折りたたみ付き）、表示順の並び替え（`↑/↓`）、SVGリングゲージと2段メーター付きのダークHUD小型モード、中身に合わせた高さ自動フィット＆上限制御、トレイの動的％アイコンとタスクバー％タイトル、黒い窓を出さないブラウザーログイン機能を追加しています。
 - **v1.3.0 (2026-12-25)**: Added Antigravity quota monitoring (`agy usage --json`) alongside Codex in a single bilingual window, with parallel independent refresh (Codex every 5 min, Antigravity every 15 min, plus manual refresh), per-provider stale-value fallback, and read-only transport safeguards. / Codexに加えてAntigravityの残量表示（`agy usage --json`）を1画面に統合しました。Codex（5分）とAntigravity（15分）の並列・独立更新、手動更新、片側失敗時の前回値保持、読み取り専用境界を追加しています。
 - **v1.2.0 (2026-11-05)**: Bilingual English/Japanese UI and tray labels, connection retry handling, and portable Windows ZIP with SHA-256 verification. / 英日併記UI・トレイ、通信断時の再試行、SHA-256検証付きWindows用ZIPに対応しました。

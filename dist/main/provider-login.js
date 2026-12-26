@@ -1,7 +1,5 @@
 import { spawn } from 'node:child_process';
-import { access, readdir, stat } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
-import path from 'node:path';
+import { tmpdir } from 'node:os';
 import { resolveCodexExecutable } from '../monitor/account-usage.js';
 import { resolveAgyExecutable } from '../monitor/antigravity-usage.js';
 import { resolveMuseCommand } from '../monitor/muse-usage.js';
@@ -11,10 +9,6 @@ const ALLOWED_LOGIN_HOSTS = new Set([
   'auth.meta.com',
   'www.meta.ai',
   'meta.ai',
-  'claude.ai',
-  'claude.com',
-  'console.anthropic.com',
-  'platform.claude.com',
   'accounts.google.com',
   'auth.openai.com',
   'chatgpt.com',
@@ -50,37 +44,7 @@ export function extractLoginHints(text) {
   };
 }
 
-export async function resolveClaudeLoginExecutable({ env = process.env, home = homedir(), checkAccess = access } = {}) {
-  const appData = env.APPDATA || path.join(home, 'AppData', 'Roaming');
-  const bundledRoot = path.join(appData, 'Claude', 'claude-code');
-  try {
-    const entries = await readdir(bundledRoot, { withFileTypes: true });
-    const candidates = await Promise.all(entries.filter(e => e.isDirectory()).map(async e => {
-      const exe = path.join(bundledRoot, e.name, 'claude.exe');
-      try { return { exe, mtime: (await stat(exe)).mtimeMs, supportsAuthLogin: true }; } catch { return null; }
-    }));
-    const latest = candidates.filter(Boolean).sort((a, b) => b.mtime - a.mtime)[0];
-    if (latest) return latest;
-  } catch { /* フォールバックへ */ }
-
-  const names = process.platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude'];
-  for (const dir of (env.PATH || '').split(path.delimiter)) {
-    if (!dir) continue;
-    const clean = dir.replace(/^"|"$/g, '');
-    for (const name of names) {
-      const candidate = path.join(clean, name);
-      try { await checkAccess(candidate); return { exe: candidate, supportsAuthLogin: false }; } catch {}
-    }
-  }
-  return null;
-}
-
 export async function resolveLoginCommand(providerId) {
-  if (providerId === 'claude') {
-    const found = await resolveClaudeLoginExecutable();
-    if (!found || !found.supportsAuthLogin) return null;
-    return { command: found.exe, args: ['auth', 'login'], autoOpenBrowser: false };
-  }
   if (providerId === 'muse') {
     const target = await resolveMuseCommand().catch(() => null);
     if (!target) return null;

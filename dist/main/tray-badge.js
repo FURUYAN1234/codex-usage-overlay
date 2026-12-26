@@ -78,7 +78,7 @@ export function pickTraySummary(state) {
       const formatted = pcts.map(v => `${Math.round(v)}%`).join('/');
       tooltipParts.push(`${item.label} ${formatted}`);
       if (!collapsed[id]) titleParts.push(`${item.short}:${Math.round(pcts[0])}%`);
-    } else if (item.state?.data?.status === 'unavailable') {
+    } else if (['unavailable', 'setup_required', 'setup_custom', 'waiting'].includes(item.state?.data?.status)) {
       tooltipParts.push(`${item.label} --`);
     } else if (item.state?.error) {
       tooltipParts.push(`${item.label} !`);

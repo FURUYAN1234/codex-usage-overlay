@@ -5,14 +5,30 @@ button{font:inherit;cursor:pointer;-webkit-app-region:no-drag}
 button:focus-visible{outline:2px solid #2371cf;outline-offset:1px}
 
 /* 通常ヘッダー */
-.titlebar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 9px;-webkit-app-region:drag;border-bottom:1px solid #e2e7ed;background:#fff;gap:8px}
-.title-left{display:flex;align-items:center;gap:8px;min-width:0}
-.brand{display:grid;place-items:center;background:#1e66b0;color:#fff;width:26px;height:26px;border-radius:7px;font-weight:800;font-size:12px;flex-shrink:0}
-h1{margin:0;font-size:16px;font-weight:700;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.window-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}
-.window-actions button{border:0;border-radius:6px;background:#edf2f7;color:#405269;padding:5px 8px;font-size:12px;white-space:nowrap}
-.window-actions #hide{font-size:20px;background:transparent;line-height:1;padding:2px 6px}
-#pin[aria-pressed="true"],#mini-pin[aria-pressed="true"]{color:#175a9f;background:#e7f0fb}
+.titlebar{display:flex;align-items:center;justify-content:space-between;padding:7px 8px 7px 12px;-webkit-app-region:drag;border-bottom:1px solid #e2e7ed;background:#fff;gap:6px}
+.title-left{display:flex;align-items:center;gap:7px;min-width:0}
+.brand{display:grid;place-items:center;background:#1e66b0;color:#fff;width:24px;height:24px;border-radius:6px;font-weight:800;font-size:11px;flex-shrink:0}
+h1{margin:0;font-size:15px;font-weight:750;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.window-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.window-actions button{border:1px solid transparent;border-radius:6px;background:#edf2f7;color:#334155;padding:4px 8px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.window-actions button:hover{background:#e2e8f0}
+.window-actions #app-menu[aria-expanded="true"]{background:#e7f0fb;color:#175a9f;border-color:#93c5fd;font-weight:700}
+#pin[aria-pressed="true"]{background:#1d4ed8;color:#ffffff;border-color:#1d4ed8;font-weight:700;box-shadow:0 1px 3px rgba(29,78,216,.28)}
+#pin[aria-pressed="true"]:hover{background:#1e40af}
+#pin[aria-pressed="false"]{background:#f8fafc;color:#64748b;border-color:#cbd5e1}
+.win-sep{width:1px;height:18px;background:#dce3ec;margin:0 2px}
+.window-actions .win-ctrl{width:32px;height:28px;padding:0;display:grid;place-items:center;background:transparent;border:0;border-radius:5px;color:#1e293b;line-height:1}
+.window-actions .win-ctrl:hover{background:#e2e8f0;color:#0f172a}
+.window-actions .win-close:hover{background:#e81123;color:#ffffff}
+
+/* アプリ内メニュー（再ログイン・設定） */
+.menu-popover{position:fixed;top:46px;right:14px;width:270px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.18);padding:6px;z-index:100;display:flex;flex-direction:column;gap:2px}
+.menu-popover[hidden]{display:none}
+.menu-group-label{font-size:10.5px;font-weight:700;color:#64748b;padding:4px 8px 3px}
+.menu-item{border:0;background:transparent;color:#1e293b;text-align:left;padding:7px 9px;border-radius:6px;font-size:12px;font-weight:600;width:100%}
+.menu-item:hover{background:#eff6ff;color:#1d4ed8}
+.menu-note{font-size:10px;color:#64748b;padding:2px 9px 4px;line-height:1.4}
+.menu-sep{height:1px;background:#e2e8f0;margin:4px 4px}
 
 /* メイン領域 */
 main{padding:10px 14px 8px;overflow-y:auto;flex:1;min-height:0}
@@ -78,7 +94,16 @@ main{padding:10px 14px 8px;overflow-y:auto;flex:1;min-height:0}
 .quota[data-level="unknown"] .number{font-size:15px;letter-spacing:0;line-height:1.4;color:#657589}
 .reset{font-size:11px;color:#52657c;margin:5px 0 0;line-height:1.4;overflow-wrap:anywhere}
 .availability{font-size:11px;color:#52657c;line-height:1.45;margin:5px 2px 0}
-.notice-box{font-size:12px;color:#475569;background:#f1f5f9;border-radius:7px;padding:7px 10px;line-height:1.5}
+.notice-box{font-size:12px;color:#475569;background:#f1f5f9;border-radius:7px;padding:7px 10px;line-height:1.5;white-space:pre-line}
+.claude-guide{background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:9px 11px;font-size:11.5px;color:#451a03;line-height:1.5}
+.claude-guide-lead{margin:0 0 6px;color:#78350f;font-size:11px;line-height:1.45}
+.claude-steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+.claude-step{display:flex;align-items:flex-start;gap:7px;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,.72)}
+.claude-step.done{color:#475569;background:rgba(241,245,249,.75)}
+.claude-step.active{background:#fef3c7;border:1px solid #f59e0b;font-weight:600;color:#451a03}
+.claude-step-num{flex-shrink:0;width:18px;height:18px;border-radius:999px;display:grid;place-items:center;font-size:10px;font-weight:800;background:#d97706;color:#fff;margin-top:1px}
+.claude-step.done .claude-step-num{background:#16a34a}
+.claude-step-warn{margin:6px 0 0;padding:5px 8px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:11px;font-weight:600;line-height:1.4}
 
 /* 見本準拠の縦積みクレジット残高カード */
 .credit-card{display:block;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;padding:9px 11px 8px;margin-top:8px}
@@ -144,7 +169,8 @@ body.mini-mode #full-header,body.mini-mode #full-main,body.mini-mode #full-foote
 .mini-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
 .mini-actions button{border:1px solid #334155;border-radius:8px;background:#1e293b;color:#cbd5e1;padding:6px 8px;font-size:11px;font-weight:600;white-space:nowrap}
 .mini-actions button:hover{background:#334155;color:#fff}
-.mini-actions #mini-pin[aria-pressed="true"]{background:rgba(30,102,176,.35);border-color:#38bdf8;color:#7dd3fc}
+.mini-actions #mini-pin[aria-pressed="true"]{background:#1d4ed8;border-color:#60a5fa;color:#ffffff;font-weight:700}
+.mini-actions #mini-pin[aria-pressed="false"]{background:#1e293b;border-color:#475569;color:#94a3b8}
 .mini-actions #mini-expand{background:linear-gradient(180deg,#2563eb,#1d4ed8);border-color:#3b82f6;color:#fff;font-weight:700}
 .mini-actions #mini-expand:hover{background:linear-gradient(180deg,#3b82f6,#2563eb)}
 .mini-actions #mini-refresh:disabled{opacity:.45;cursor:wait}

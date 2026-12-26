@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {PassThrough,Writable} from 'node:stream';
 import {readFileSync} from 'node:fs';
+import {mkdtemp,readFile,rm,writeFile,mkdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
 
 let api = {};
 try { api = await import('../dist/monitor/account-usage.js'); } catch (error) {
@@ -411,42 +415,208 @@ test('Muse transport passes only read-only usage --json and strips backend secre
   assert.equal(result.status, 'unavailable');
 });
 
-test('Claude usage normalizes 5h/7d windows and enforces expired/auth/rate-limit errors without leaking tokens', async () => {
+test('Claude compliance regression: no OAuth credential reading or Anthropic API calls remain in source', () => {
+  const claudeSrc = readFileSync(new URL('../dist/monitor/claude-usage.js', import.meta.url), 'utf8');
+  const helperSrc = readFileSync(new URL('../dist/monitor/claude-statusline-helper.cjs', import.meta.url), 'utf8');
+  const loginSrc = readFileSync(new URL('../dist/main/provider-login.js', import.meta.url), 'utf8');
+  for (const src of [claudeSrc, helperSrc, loginSrc]) {
+    assert.equal(/\.credentials\.json|api\.anthropic\.com|claudeAiOauth|oauth-2025-04-20|claude-code\/2\.0/i.test(src), false);
+  }
+});
+
+test('Claude statusLine normalizer computes 5h/7d remaining percent and ignores invalid values', () => {
   const normalized = claudeApi.normalizeClaudeUsage({
-    five_hour: { utilization: 21.5, resets_at: '2026-12-25T08:00:00Z' },
-    seven_day: { utilization: 74, resets_at: '2026-12-30T00:00:00Z' }
-  }, { now, plan: 'max' });
-  assert.equal(normalized.plan, 'max');
+    rate_limits: {
+      five_hour: { used_percentage: 21.5, resets_at: 1798250400 },
+      seven_day: { used_percentage: 74, resets_at: 1798682400 }
+    },
+    updatedAt: '2026-12-26T00:00:00.000Z'
+  }, { now });
+  assert.equal(normalized.source, 'statusline');
   assert.equal(normalized.buckets[0].primary.remainingPercent, 78.5);
+  assert.equal(normalized.buckets[0].primary.resetsAt, 1798250400);
   assert.equal(normalized.buckets[0].secondary.remainingPercent, 26);
+  assert.equal(normalized.buckets[0].secondary.resetsAt, 1798682400);
 
-  await assert.rejects(
-    claudeApi.readClaudeCredentials({
-      now,
-      readText: async () => JSON.stringify({ claudeAiOauth: { accessToken: 'secret-token-xyz', expiresAt: now - 1000 } })
-    }),
-    error => error.code === 'auth' && !/secret-token-xyz/.test(error.message)
-  );
+  for (const bad of [undefined, null, '', NaN, -1, 101, '20', Infinity]) {
+    assert.throws(() => claudeApi.normalizeClaudeUsage({
+      rate_limits: { five_hour: { used_percentage: bad }, seven_day: null }
+    }, { now }));
+  }
+});
 
-  let seenUrl = null;
-  let seenBeta = null;
-  const fetched = await claudeApi.readClaudeUsage({
-    now,
-    readText: async () => JSON.stringify({ claudeAiOauth: { accessToken: 'valid-token', expiresAt: now + 60_000, subscriptionType: 'pro' } }),
-    fetchImpl: async (url, init) => {
-      seenUrl = url;
-      seenBeta = init.headers['anthropic-beta'];
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ five_hour: { utilization: 10, resets_at: '2026-12-25T08:00:00Z' }, seven_day: { utilization: 25, resets_at: '2026-12-30T00:00:00Z' } })
-      };
+test('Claude CLI version parser detects v2.1.80+ requirement accurately', () => {
+  assert.equal(claudeApi.isSupportedClaudeCliVersion('2.0.42 (Claude Code)'), false);
+  assert.equal(claudeApi.isSupportedClaudeCliVersion('2.1.79 (Claude Code)'), false);
+  assert.equal(claudeApi.isSupportedClaudeCliVersion('2.1.80 (Claude Code)'), true);
+  assert.equal(claudeApi.isSupportedClaudeCliVersion('2.1.358 (Claude Code)'), true);
+  assert.equal(claudeApi.isSupportedClaudeCliVersion('3.0.0'), true);
+});
+
+test('Claude statusLine helper writes only rate_limits locally, preserves cache when absent, and settings setup protects custom configs', async () => {
+  const tempRoot = await mkdtemp(path.join(tmpdir(), 'ai-usage-claude-test-'));
+  const home = path.join(tempRoot, 'home');
+  const dataDir = path.join(tempRoot, 'localdata');
+  const env = { AI_USAGE_CLAUDE_DATA_DIR: dataDir };
+  const mockCliSupported = async () => ({ status: 'supported', version: '2.1.80', supported: true });
+  const mockCliOutdated = async () => ({ status: 'outdated', version: '2.0.42', supported: false });
+  try {
+    // 1. 初期状態（未設定）＋古い CLI の場合は明示的にバージョン警告を出す
+    const before = await claudeApi.readClaudeUsage({ env, home, now, detectCli: mockCliOutdated });
+    assert.equal(before.status, 'setup_required');
+    assert.equal(before.integration.mode, 'unconfigured');
+    assert.match(before.message, /2\.0\.42/);
+    assert.match(before.message, /2\.1\.80/);
+    assert.match(before.message, /デスクトップ版/);
+
+    // 既存 hooks を持つ ~/.claude/settings.json を用意
+    await mkdir(path.join(home, '.claude'), { recursive: true });
+    await writeFile(path.join(home, '.claude', 'settings.json'), JSON.stringify({
+      hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo ok' }] }] }
+    }, null, 2));
+
+    // 2. セットアップ実行（既存 hooks を保持して statusLine を追加）
+    const setupRes = await claudeApi.configureClaudeStatusLine({ env, home });
+    assert.equal(setupRes.ok, true);
+    const savedSettings = JSON.parse(await readFile(path.join(home, '.claude', 'settings.json'), 'utf8'));
+    assert.equal(savedSettings.hooks.PreToolUse[0].matcher, 'Bash');
+    assert.equal(savedSettings.statusLine.type, 'command');
+    assert.match(savedSettings.statusLine.command, /claude-statusline\.cjs/);
+
+    const waiting = await claudeApi.readClaudeUsage({ env, home, now, detectCli: mockCliSupported });
+    assert.equal(waiting.status, 'waiting');
+    assert.equal(waiting.integration.managed, true);
+    assert.match(waiting.message, /ターミナル/);
+    assert.match(waiting.message, /デスクトップ版/);
+
+    // 3. 実際の statusLine ヘルパーを Node で起動し、機密混在 JSON を stdin 投入
+    const helperPath = setupRes.paths.helperPath;
+    const run1 = spawnSync(process.execPath, [helperPath], {
+      input: JSON.stringify({
+        session_id: 'secret-session-id',
+        transcript_path: 'C:/private/transcript.jsonl',
+        cwd: 'C:/private/secret-repo',
+        model: { display_name: 'Claude Opus 4.6' },
+        rate_limits: {
+          five_hour: { used_percentage: 24, resets_at: 1798250400 },
+          seven_day: { used_percentage: 41, resets_at: 1798682400 }
+        }
+      }),
+      encoding: 'utf8'
+    });
+    assert.equal(run1.status, 0);
+    assert.equal(run1.stdout, 'Claude Opus 4.6 | 5h 76% left | 7d 59% left');
+
+    const cacheRaw = await readFile(setupRes.paths.cachePath, 'utf8');
+    assert.equal(/secret-session-id|transcript|secret-repo/.test(cacheRaw), false);
+
+    // 4. rate_limits 無しの2回目入力でも既存キャッシュを上書き破壊しない
+    const run2 = spawnSync(process.execPath, [helperPath], {
+      input: JSON.stringify({ model: { display_name: 'Claude Opus 4.6' } }),
+      encoding: 'utf8'
+    });
+    assert.equal(run2.status, 0);
+    assert.equal(run2.stdout, 'Claude Opus 4.6');
+
+    const ready = await claudeApi.readClaudeUsage({ env, home, now });
+    assert.equal(ready.status, 'ready');
+    assert.equal(ready.buckets[0].primary.remainingPercent, 76);
+    assert.equal(ready.buckets[0].secondary.remainingPercent, 59);
+
+    // 5. 連携解除で hooks を残しつつ statusLine とキャッシュだけ綺麗に削除
+    const removeRes = await claudeApi.removeClaudeStatusLine({ env, home });
+    assert.equal(removeRes.ok, true);
+    const afterRemove = JSON.parse(await readFile(path.join(home, '.claude', 'settings.json'), 'utf8'));
+    assert.equal(afterRemove.hooks.PreToolUse[0].matcher, 'Bash');
+    assert.equal('statusLine' in afterRemove, false);
+
+    // 6. 既存のユーザー独自 statusLine は絶対に上書き・削除しない
+    await writeFile(path.join(home, '.claude', 'settings.json'), JSON.stringify({
+      statusLine: { type: 'command', command: 'my-custom-statusline.sh' }
+    }, null, 2));
+    const customState = await claudeApi.readClaudeUsage({ env, home, now });
+    assert.equal(customState.status, 'setup_custom');
+    assert.equal((await claudeApi.configureClaudeStatusLine({ env, home })).reason, 'custom_existing');
+    assert.equal((await claudeApi.removeClaudeStatusLine({ env, home })).reason, 'custom_existing');
+    const preserved = JSON.parse(await readFile(path.join(home, '.claude', 'settings.json'), 'utf8'));
+    assert.equal(preserved.statusLine.command, 'my-custom-statusline.sh');
+
+    // 7. provider-login は Claude 認証を仲介しない
+    assert.equal(await loginApi.resolveLoginCommand('claude'), null);
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('Claude CLI auto-updater uses direct node + npm-cli.js on Windows without shell quoting bugs', async () => {
+  const tempRoot = await mkdtemp(path.join(tmpdir(), 'ai-usage-claude-upd-'));
+  const appData = path.join(tempRoot, 'AppData', 'Roaming');
+  const pkgDir = path.join(appData, 'npm', 'node_modules', '@anthropic-ai', 'claude-code');
+  await mkdir(pkgDir, { recursive: true });
+  await writeFile(path.join(pkgDir, 'package.json'), JSON.stringify({ version: '2.0.42' }));
+  try {
+    const beforeCli = await claudeApi.detectClaudeCliInfo({ env: { APPDATA: appData }, home: tempRoot, platform: 'win32' });
+    assert.deepEqual(beforeCli, { status: 'outdated', version: '2.0.42', supported: false });
+
+    const calls = [];
+    const spawnProcess = (cmd, args, opts) => {
+      calls.push({ cmd, args, opts });
+      const child = new EventEmitter();
+      child.kill = () => {};
+      queueMicrotask(async () => {
+        await writeFile(path.join(pkgDir, 'package.json'), JSON.stringify({ version: '2.1.95' }));
+        child.emit('exit', 0);
+      });
+      return child;
+    };
+    const res = await claudeApi.updateClaudeCli({
+      spawnProcess,
+      env: { APPDATA: appData, ProgramFiles: 'C:\\Program Files' },
+      home: tempRoot,
+      platform: 'win32',
+      checkAccess: async p => {
+        if (p.endsWith('npm.cmd') || p.endsWith('node.exe') || p.endsWith('npm-cli.js')) return;
+        throw new Error('ENOENT');
+      }
+    });
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].cmd, /node\.exe$/i);
+    assert.match(calls[0].args[0], /npm-cli\.js$/i);
+    assert.deepEqual(calls[0].args.slice(1), ['install', '-g', '@anthropic-ai/claude-code@latest']);
+    assert.equal(res.ok, true);
+    assert.deepEqual(res.cli, { status: 'supported', version: '2.1.95', supported: true });
+
+    // 実機の npm runner が本当にエラー0で実行できることも非モックで検証
+    const realRunner = await claudeApi.resolveNpmRunner();
+    if (realRunner) {
+      const checkArgs = realRunner.verbatim
+        ? [...realRunner.prefixArgs, `"${realRunner.rawCmdPrefix} --version"`]
+        : [...realRunner.prefixArgs, '--version'];
+      const realRun = spawnSync(realRunner.command, checkArgs, {
+        encoding: 'utf8',
+        windowsHide: true,
+        windowsVerbatimArguments: Boolean(realRunner.verbatim)
+      });
+      assert.equal(realRun.status, 0);
+      assert.match(realRun.stdout, /^\d+\.\d+\.\d+/);
     }
-  });
-  assert.equal(seenUrl, claudeApi.CLAUDE_USAGE_ENDPOINT);
-  assert.equal(seenBeta, 'oauth-2025-04-20');
-  assert.equal(fetched.buckets[0].primary.remainingPercent, 90);
-  assert.equal(fetched.plan, 'pro');
+
+    // launchClaudeTerminal が .cmd ランチャーを生成し shell.openPath 経由で開くことを確認
+    const openedPaths = [];
+    const launched = await claudeApi.launchClaudeTerminal({
+      openPath: async p => { openedPaths.push(p); return ''; },
+      env: { AI_USAGE_CLAUDE_DATA_DIR: path.join(tempRoot, 'data') },
+      home: tempRoot,
+      platform: 'win32'
+    });
+    assert.equal(launched, true);
+    assert.equal(openedPaths.length, 1);
+    assert.match(openedPaths[0], /launch-claude-cli\.cmd$/i);
+    const launcherText = await readFile(openedPaths[0], 'utf8');
+    assert.match(launcherText, /call claude/);
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
 });
 
 test('Tray badge renders valid 32x32 bitmap and respects provider order and collapsed state', () => {

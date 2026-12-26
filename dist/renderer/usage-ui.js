@@ -21,12 +21,52 @@ const updateTime=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit
 const unavailable='Unavailable / 取得不可';
 
 $('#refresh').addEventListener('click',()=>window.codexUsage.refresh());
+$('#manual')?.addEventListener('click',()=>window.codexUsage.openManual());
 $('#pin').addEventListener('click',()=>window.codexUsage.pin());
-$('#hide').addEventListener('click',()=>window.codexUsage.hide());
-$('#mini-toggle').addEventListener('click',()=>window.codexUsage.toggleMiniMode());
+$('#minimize')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.minimize();});
+$('#maximize')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.maximize();});
+$('#hide').addEventListener('click',()=>{closeAppMenu();window.codexUsage.hide();});
+$('#mini-toggle').addEventListener('click',()=>{closeAppMenu();window.codexUsage.toggleMiniMode();});
 $('#mini-expand').addEventListener('click',()=>window.codexUsage.toggleMiniMode());
 $('#mini-pin').addEventListener('click',()=>window.codexUsage.pin());
 $('#mini-refresh').addEventListener('click',()=>window.codexUsage.refresh());
+
+function closeAppMenu(){
+  const pop=$('#app-menu-popover'),btn=$('#app-menu');
+  if(pop)pop.hidden=true;
+  if(btn)btn.setAttribute('aria-expanded','false');
+}
+
+function toggleAppMenu(event){
+  event?.stopPropagation();
+  const pop=$('#app-menu-popover'),btn=$('#app-menu');
+  if(!pop||!btn)return;
+  const open=pop.hidden;
+  pop.hidden=!open;
+  btn.setAttribute('aria-expanded',String(open));
+}
+
+$('#app-menu')?.addEventListener('click',toggleAppMenu);
+document.addEventListener('click',event=>{
+  const pop=$('#app-menu-popover'),btn=$('#app-menu');
+  if(!pop||pop.hidden)return;
+  if(!pop.contains(event.target)&&event.target!==btn)closeAppMenu();
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeAppMenu();});
+document.querySelectorAll('[data-relogin]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const id=btn.dataset.relogin;
+    closeAppMenu();
+    if(id)window.codexUsage.login(id);
+  });
+});
+$('#menu-claude-toggle')?.addEventListener('click',()=>{
+  const managed=Boolean(state.claude?.data?.integration?.managed);
+  closeAppMenu();
+  if(managed)window.codexUsage.removeClaudeStatusLine();
+  else window.codexUsage.setupClaudeStatusLine();
+});
+$('#menu-quit')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.quit();});
 
 window.codexUsage.onState(value=>{state=value;render();});
 window.codexUsage.ready();
@@ -78,8 +118,71 @@ function quotaCard(value,pending){
   return card;
 }
 
+function buildClaudeGuide(data){
+  const box=element('div','claude-guide');
+  const status=data?.status;
+  const cli=data?.integration?.cli;
+  const cliOk=cli?.status==='supported';
+  const configured=status==='waiting'||data?.integration?.managed;
+
+  box.append(element('p','claude-guide-lead',
+    '前提: Claude 有料プラン（Pro/Max/Ultra）＋ターミナル版 Claude Code CLI（v2.1.80+）。規約準拠のため本アプリから認証情報参照やブラウザー認証は行いません（デスクトップ版の通常チャット単体は対象外）。 / Requires Claude paid plan + terminal Claude Code CLI (v2.1.80+). No credentials read or browser login here.'
+  ));
+
+  const list=element('ol','claude-steps');
+  const addStep=(num,done,active,text)=>{
+    const li=element('li',`claude-step${done?' done':active?' active':''}`);
+    li.append(element('span','claude-step-num',done?'✓':String(num)),element('span',null,text));
+    list.append(li);
+  };
+
+  if(status==='setup_custom'){
+    addStep(1,true,false,'既存の statusLine 設定を保護しています / Existing custom statusLine preserved');
+    addStep(2,false,true,'既存スクリプトから rate_limits JSON をローカル保存（下のボタンでコード／保存先をコピー） / Save rate_limits JSON from your script');
+    addStep(3,false,false,'Claude Code CLI（有料プランでログイン済み・v2.1.80+）で1回送信すると自動反映 / Send 1 turn in signed-in Claude Code CLI');
+  }else{
+    const step1Done=configured&&cliOk;
+    addStep(
+      1,
+      step1Done,
+      !step1Done,
+      cliOk
+        ? '下の「連携を設定」を押して公式 statusLine を有効化 / Click Enable statusLine below'
+        : '下の「CLIを自動更新して再起動」を押して Claude Code CLI を v2.1.80+ へ更新＆連携設定 / Click Auto-update Claude CLI & Restart below'
+    );
+    addStep(
+      2,
+      false,
+      step1Done,
+      '「ターミナルで Claude Code を起動」を押す（未ログインの場合は、開いた Claude Code 側の案内に従って有料プランでログイン） / Click Open Claude Code (sign in to your Claude paid plan inside Claude Code if prompted)'
+    );
+    addStep(
+      3,
+      false,
+      step1Done,
+      '初回のみ「↓キー → Enter（Yes, I trust this folder）」を選び、「hi」等と一言送信 → 返答が出た瞬間に 5時間枠・週間枠％が自動反映！ / Choose "Yes, I trust this folder" (first time), send "hi" -> quotas appear automatically!'
+    );
+  }
+  box.append(list);
+
+  if(cli?.status==='outdated'){
+    box.append(element('p','claude-step-warn',
+      `⚠ 現在の CLI は v${cli.version} のため残量データ未対応です（v2.1.80 以上が必要）。下のボタンで自動更新できます。 / Detected CLI v${cli.version} (needs v2.1.80+).`
+    ));
+  }else if(cli?.status==='missing'){
+    box.append(element('p','claude-step-warn',
+      '⚠ ターミナル版 claude CLI が見つかりません（v2.1.80 以上が必要）。下のボタンで自動導入できます。 / Terminal claude CLI not found (needs v2.1.80+).'
+    ));
+  }
+  return box;
+}
+
 function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=false){
   container.replaceChildren();
+  if(['setup_required','setup_custom','waiting'].includes(data?.status)){
+    container.append(buildClaudeGuide(data));
+    return;
+  }
   if(data?.status==='unavailable'){
     container.append(element('p','notice-box',data.message||unavailable));
     return;
@@ -151,8 +254,15 @@ function buildCollapsedSummary(slice){
 function formatSliceStatus(id,slice){
   if(slice.refreshing)return 'Checking… / 確認中…';
   if(slice.data?.status==='unavailable')return 'Not subscribed / 未契約';
+  if(slice.data?.status==='setup_required')return 'Setup required / 要連携設定';
+  if(slice.data?.status==='setup_custom')return 'Custom statusLine / 既存設定保護';
+  if(slice.data?.status==='waiting')return 'Waiting for Claude Code / 稼働待ち';
   if(!slice.data)return slice.error?'Unavailable / 取得不可':'';
   const date=new Date(slice.data.updatedAt);
+  if(id==='claude'){
+    const fresh=Date.now()-date.getTime()<=1800000;
+    return `${fresh?'statusLine':'Last session / 前回'} · ${updateTime.format(date)}`;
+  }
   const maxAge=id==='codex'?600000:1200000;
   const stale=slice.error||Date.now()-date.getTime()>maxAge;
   return `${stale?'Last values / 前回の値':'Updated / 取得済み'} · ${updateTime.format(date)}`;
@@ -228,38 +338,124 @@ function renderProviderSection(id,index,total){
   errEl.setAttribute('role','status');
   errEl.hidden=!slice.error;
   if(slice.error){
-    const nextStep=slice.data?'Showing the last values. / 前回取得した値を表示しています。':'Use Sign in or Refresh below. / 下の「ログイン」または「更新」をお試しください。';
+    const nextStep=slice.data
+      ?'Showing the last values. / 前回取得した値を表示しています。'
+      :id==='claude'
+        ?'Check Claude Code statusLine settings or click Refresh. / Claude Code の statusLine 設定を確認するか「更新」をお試しください。'
+        :'Use Sign in or Refresh below. / 下の「ログイン」または「更新」をお試しください。';
     errEl.textContent=`${slice.error}\n${nextStep}`;
   }
   body.append(errEl);
 
-  const loginState=state.ui?.login?.[id];
-  const needsSignIn=Boolean(slice.error||slice.data?.status==='unavailable'||loginState?.active);
-  if(needsSignIn){
+  if(id==='claude'){
+    const claudeStatus=slice.data?.status;
+    const cliStatus=slice.data?.integration?.cli?.status;
+    const updState=state.ui?.claudeUpdate;
     const actionRow=element('div','provider-actions');
-    if(loginState?.active){
-      const msg=loginState.code
-        ? `Approve in browser · Code: ${loginState.code} / ブラウザーで承認（コード: ${loginState.code}）`
-        : loginState.preparing
-          ? 'Preparing sign-in… / ログイン画面を準備中…'
-          : 'Opening browser for sign-in… / ブラウザーでログイン画面を開いています…';
+    const flashCopied=(btn,origText)=>{
+      btn.textContent='Copied / コピー済み';
+      setTimeout(()=>{btn.textContent=origText;},1600);
+    };
+    if(updState?.active){
+      const msg=updState.phase==='restarting'
+        ? `Updated to v${updState.version||''} — restarting… / v${updState.version||''} へ更新完了・再起動して反映中…`
+        : 'Updating Claude Code CLI… (may take ~30s) / Claude Code CLI を自動更新中…（数十秒かかる場合があります）';
       actionRow.append(element('span','login-status',msg));
-      const cancelBtn=element('button','cancel-btn','Cancel / 中止');
-      cancelBtn.type='button';
-      cancelBtn.addEventListener('click',()=>window.codexUsage.cancelLogin(id));
-      actionRow.append(cancelBtn);
-    }else if(slice.data?.status==='unavailable'){
-      const switchBtn=element('button','cancel-btn',`Switch ${meta.badge} account / アカウント切替`);
-      switchBtn.type='button';
-      switchBtn.addEventListener('click',()=>window.codexUsage.login(id));
-      actionRow.append(switchBtn);
-    }else{
-      const loginBtn=element('button','login-btn',`Sign in to ${meta.badge} / ${meta.badge}にログイン`);
-      loginBtn.type='button';
-      loginBtn.addEventListener('click',()=>window.codexUsage.login(id));
-      actionRow.append(loginBtn);
+      if(updState.phase!=='restarting'){
+        const cancelBtn=element('button','cancel-btn','Cancel / 中止');
+        cancelBtn.type='button';
+        cancelBtn.addEventListener('click',()=>window.codexUsage.cancelClaudeUpdate());
+        actionRow.append(cancelBtn);
+      }
+      body.append(actionRow);
+    }else if(claudeStatus==='setup_required'){
+      if(cliStatus==='outdated'||cliStatus==='missing'){
+        const updBtn=element('button','login-btn','Auto-update Claude CLI & Restart / CLIを自動更新して再起動');
+        updBtn.type='button';
+        updBtn.addEventListener('click',()=>window.codexUsage.updateClaudeCli());
+        actionRow.append(updBtn);
+      }else{
+        const setupBtn=element('button','login-btn','Enable Claude statusLine / 連携を設定');
+        setupBtn.type='button';
+        setupBtn.addEventListener('click',()=>window.codexUsage.setupClaudeStatusLine());
+        actionRow.append(setupBtn);
+      }
+      const copyText='Copy settings / 手動設定をコピー';
+      const copyBtn=element('button','cancel-btn',copyText);
+      copyBtn.type='button';
+      copyBtn.addEventListener('click',async()=>{
+        if(await window.codexUsage.copyClaudeConfig('settings'))flashCopied(copyBtn,copyText);
+      });
+      actionRow.append(copyBtn);
+      body.append(actionRow);
+    }else if(claudeStatus==='setup_custom'){
+      if(cliStatus==='outdated'||cliStatus==='missing'){
+        const updBtn=element('button','login-btn','Auto-update Claude CLI & Restart / CLIを自動更新して再起動');
+        updBtn.type='button';
+        updBtn.addEventListener('click',()=>window.codexUsage.updateClaudeCli());
+        actionRow.append(updBtn);
+      }
+      const copyCodeText='Copy snippet / 連携コードをコピー';
+      const copyCodeBtn=element('button','cancel-btn',copyCodeText);
+      copyCodeBtn.type='button';
+      copyCodeBtn.addEventListener('click',async()=>{
+        if(await window.codexUsage.copyClaudeConfig('custom'))flashCopied(copyCodeBtn,copyCodeText);
+      });
+      const copyPathText='Copy cache path / 保存先をコピー';
+      const copyPathBtn=element('button','cancel-btn',copyPathText);
+      copyPathBtn.type='button';
+      copyPathBtn.addEventListener('click',async()=>{
+        if(await window.codexUsage.copyClaudeConfig('cachePath'))flashCopied(copyPathBtn,copyPathText);
+      });
+      actionRow.append(copyCodeBtn,copyPathBtn);
+      body.append(actionRow);
+    }else if(claudeStatus==='waiting'){
+      if(cliStatus==='outdated'||cliStatus==='missing'){
+        const updBtn=element('button','login-btn','Auto-update Claude CLI & Restart / CLIを自動更新して再起動');
+        updBtn.type='button';
+        updBtn.addEventListener('click',()=>window.codexUsage.updateClaudeCli());
+        actionRow.append(updBtn);
+      }else{
+        const openBtn=element('button','login-btn','Open Claude Code / ターミナルで Claude Code を起動');
+        openBtn.type='button';
+        openBtn.addEventListener('click',()=>window.codexUsage.openClaudeTerminal());
+        actionRow.append(openBtn);
+      }
+      const removeBtn=element('button','cancel-btn','Disable statusLine / 連携を解除');
+      removeBtn.type='button';
+      removeBtn.addEventListener('click',()=>window.codexUsage.removeClaudeStatusLine());
+      actionRow.append(removeBtn);
+      body.append(actionRow);
     }
-    body.append(actionRow);
+  }else{
+    const loginState=state.ui?.login?.[id];
+    const needsSignIn=Boolean(slice.error||slice.data?.status==='unavailable'||loginState?.active);
+    if(needsSignIn){
+      const actionRow=element('div','provider-actions');
+      if(loginState?.active){
+        const msg=loginState.code
+          ? `Approve in browser · Code: ${loginState.code} / ブラウザーで承認（コード: ${loginState.code}）`
+          : loginState.preparing
+            ? 'Preparing sign-in… / ログイン画面を準備中…'
+            : 'Opening browser for sign-in… / ブラウザーでログイン画面を開いています…';
+        actionRow.append(element('span','login-status',msg));
+        const cancelBtn=element('button','cancel-btn','Cancel / 中止');
+        cancelBtn.type='button';
+        cancelBtn.addEventListener('click',()=>window.codexUsage.cancelLogin(id));
+        actionRow.append(cancelBtn);
+      }else if(slice.data?.status==='unavailable'){
+        const switchBtn=element('button','cancel-btn',`Switch ${meta.badge} account / アカウント切替`);
+        switchBtn.type='button';
+        switchBtn.addEventListener('click',()=>window.codexUsage.login(id));
+        actionRow.append(switchBtn);
+      }else{
+        const loginBtn=element('button','login-btn',`Sign in to ${meta.badge} / ${meta.badge}にログイン`);
+        loginBtn.type='button';
+        loginBtn.addEventListener('click',()=>window.codexUsage.login(id));
+        actionRow.append(loginBtn);
+      }
+      body.append(actionRow);
+    }
   }
   section.append(body);
   return section;
@@ -345,11 +541,13 @@ function renderMiniBar(order){
     tile.addEventListener('click',()=>window.codexUsage.toggleMiniMode());
     chips.append(tile);
   }
-  $('#mini-pin').setAttribute('aria-pressed',String(state.pinned));
+  const miniPin=$('#mini-pin');
+  miniPin.setAttribute('aria-pressed',String(state.pinned));
+  miniPin.textContent=state.pinned?'最前面 ON':'最前面 OFF';
 }
 
 function scheduleFitHeight(){
-  if(state.ui?.miniMode||typeof window.codexUsage?.fitHeight!=='function')return;
+  if(state.ui?.miniMode||state.maximized||typeof window.codexUsage?.fitHeight!=='function')return;
   requestAnimationFrame(()=>{
     if(state.ui?.miniMode)return;
     const header=$('#full-header'),main=$('#full-main'),list=$('#providers-list'),footer=$('#full-footer');
@@ -371,7 +569,35 @@ function render(){
   });
 
   renderMiniBar(order);
-  $('#pin').setAttribute('aria-pressed',String(state.pinned));
+  const claudeToggle=$('#menu-claude-toggle');
+  if(claudeToggle){
+    const managed=Boolean(state.claude?.data?.integration?.managed);
+    claudeToggle.textContent=managed?'Claude statusLine 連携を解除 / Disable':'Claude statusLine 連携を設定 / Enable';
+  }
+  const pinBtn=$('#pin');
+  pinBtn.setAttribute('aria-pressed',String(state.pinned));
+  pinBtn.textContent=state.pinned?'最前面 ON':'最前面 OFF';
+  const maxBtn=$('#maximize');
+  if(maxBtn){
+    const isMax=Boolean(state.maximized);
+    maxBtn.replaceChildren();
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 12 12');svg.setAttribute('width','11');svg.setAttribute('height','11');svg.setAttribute('aria-hidden','true');
+    if(isMax){
+      const back=document.createElementNS('http://www.w3.org/2000/svg','path');
+      back.setAttribute('d','M3.5 3.5V1.8H10.2V8.5H8.5');back.setAttribute('fill','none');back.setAttribute('stroke','currentColor');back.setAttribute('stroke-width','1.2');
+      const front=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      front.setAttribute('x','1.8');front.setAttribute('y','3.5');front.setAttribute('width','6.7');front.setAttribute('height','6.7');front.setAttribute('fill','none');front.setAttribute('stroke','currentColor');front.setAttribute('stroke-width','1.2');
+      svg.append(back,front);
+    }else{
+      const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      rect.setAttribute('x','1.6');rect.setAttribute('y','1.6');rect.setAttribute('width','8.8');rect.setAttribute('height','8.8');rect.setAttribute('fill','none');rect.setAttribute('stroke','currentColor');rect.setAttribute('stroke-width','1.2');
+      svg.append(rect);
+    }
+    maxBtn.append(svg);
+    maxBtn.title=isMax?'Restore down / 元に戻す':'Maximize / 最大化';
+    maxBtn.setAttribute('aria-label',maxBtn.title);
+  }
   const busy=Boolean(state.refreshing||state.antigravity?.refreshing||state.muse?.refreshing||state.claude?.refreshing);
   $('#refresh').disabled=busy;
   $('#mini-refresh').disabled=busy;
