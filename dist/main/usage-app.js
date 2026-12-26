@@ -6,7 +6,14 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import chokidar from 'chokidar';
 import {getConfig,normalizeCollapsed,normalizeProviderOrder,PROVIDER_IDS,updateConfig} from '../config/store.js';
 import {normalizeUsage,readAccountUsage,USAGE_APP_TITLE,UsageReadError,usageErrorMessage} from '../monitor/account-usage.js';
-import {antigravityErrorMessage,AntigravityUsageReadError,normalizeAntigravityUsage,readAntigravityUsage} from '../monitor/antigravity-usage.js';
+import {
+  antigravityErrorMessage,
+  AntigravityUsageReadError,
+  normalizeAntigravityUsage,
+  readAntigravityAuthFingerprint,
+  readAntigravityUsage,
+  resolveAntigravitySessionPaths
+} from '../monitor/antigravity-usage.js';
 import {museErrorMessage,MuseUsageReadError,normalizeMuseUsage,readMuseUsage} from '../monitor/muse-usage.js';
 import {
   buildCustomStatusLineSnippet,
@@ -32,7 +39,9 @@ if(process.env.CODEX_USAGE_USER_DATA_DIR){
 }
 
 let win,tray,codexTimer,agTimer,museTimer,claudeWatcher,claudeWatchDebounce,claudeUpdateController;
-let quitting=false,verified=false,lastFullHeight=null;
+let agWatcher,agWatchDebounce,agAuthPollTimer,agPostLoginTimer;
+let agAuthCheckInFlight=null,lastAgAuthFingerprint=null,lastFocusCheckAt=0;
+let quitting=false,verified=false,verifying=false,lastFullHeight=null;
 let collapsedTouched={codex:false,antigravity:false,muse:false,claude:false};
 const inFlight={codex:null,antigravity:null,muse:null,claude:null};
 const initialDone={codex:false,antigravity:false,muse:false,claude:false};
@@ -67,11 +76,14 @@ const loginManager=createLoginManager({
     state={...state,ui:{...state.ui,login:nextLogin}};
     publish();
   },
-  onComplete:(providerId,ok)=>{
-    if(!ok)return;
+  onComplete:(providerId,ok,meta)=>{
+    if(!ok&&!meta?.maybeSignedIn)return;
     if(providerId==='codex')void refreshCodex();
-    else if(providerId==='antigravity')void refreshAntigravity();
-    else if(providerId==='muse')void refreshMuse();
+    else if(providerId==='antigravity'){
+      void refreshAntigravity();
+      clearTimeout(agPostLoginTimer);
+      agPostLoginTimer=setTimeout(()=>void checkAntigravityAuthAndRefresh({forceWhenError:true}),2500);
+    }else if(providerId==='muse')void refreshMuse();
   }
 });
 
@@ -299,6 +311,64 @@ function cancelClaudeUpdate(){
   claudeUpdateController.abort();
 }
 
+async function checkAntigravityAuthAndRefresh({forceWhenError=true}={}){
+  if(quitting||verifying||agAuthCheckInFlight)return;
+  agAuthCheckInFlight=(async()=>{
+    try{
+      const status=await readAntigravityAuthFingerprint({signal:controller.signal});
+      if(!status||quitting)return;
+      const prev=lastAgAuthFingerprint;
+      lastAgAuthFingerprint=status.fingerprint;
+      const changed=prev!==null&&prev!==status.fingerprint;
+      const needsRecover=forceWhenError&&status.signedIn&&(Boolean(state.antigravity.error)||!state.antigravity.data);
+      if(changed||needsRecover){
+        await refreshAntigravity();
+      }
+    }finally{
+      agAuthCheckInFlight=null;
+    }
+  })();
+  return agAuthCheckInFlight;
+}
+
+function startAntigravityWatcher(){
+  if(quitting)return;
+  const targets=resolveAntigravitySessionPaths();
+  const scheduleCheck=()=>{
+    if(quitting||verifying)return;
+    clearTimeout(agWatchDebounce);
+    agWatchDebounce=setTimeout(()=>void checkAntigravityAuthAndRefresh({forceWhenError:true}),500);
+  };
+  try{
+    agWatcher=chokidar.watch(targets,{
+      ignoreInitial:true,
+      depth:0,
+      awaitWriteFinish:{stabilityThreshold:250,pollInterval:80}
+    });
+    agWatcher.on('add',scheduleCheck);
+    agWatcher.on('change',scheduleCheck);
+    agWatcher.on('unlink',scheduleCheck);
+    agWatcher.on('error',()=>{});
+  }catch{}
+  // 未ログイン・エラー中やログイン待機中のみ 15 秒間隔で軽量な認証変化検知を行い、サインイン完了を自動反映する
+  agAuthPollTimer=setInterval(()=>{
+    if(quitting||verifying)return;
+    const watching=Boolean(state.antigravity.error||!state.antigravity.data||state.ui.login?.antigravity?.active);
+    if(watching)void checkAntigravityAuthAndRefresh({forceWhenError:true});
+  },15000);
+}
+
+function handleWindowReturn(){
+  if(quitting||verifying)return;
+  const now=Date.now();
+  if(now-lastFocusCheckAt<12000)return;
+  lastFocusCheckAt=now;
+  // サインイン・アカウント切替後に画面へ戻ったタイミングで自動検知＆再取得
+  void checkAntigravityAuthAndRefresh({forceWhenError:true});
+  if(state.error||!state.data)void refreshCodex();
+  if(state.muse.error||!state.muse.data)void refreshMuse();
+}
+
 async function startClaudeWatcher(){
   const paths=resolveClaudePaths();
   await mkdir(paths.baseDir,{recursive:true}).catch(()=>{});
@@ -443,7 +513,7 @@ function rebuildTray(){
 async function verifyOnce(){
   const directory=process.env.CODEX_USAGE_VERIFY_DIR;
   if(!directory||verified||!win||!win.isVisible())return;
-  verified=true;await mkdir(directory,{recursive:true});
+  verified=true;verifying=true;await mkdir(directory,{recursive:true});
   const pause=()=>new Promise(resolve=>setTimeout(resolve,140));
   const inspect=()=>win.webContents.executeJavaScript(`({
     title:document.title,
@@ -589,6 +659,7 @@ async function verifyOnce(){
     updateConfig({ui:{...getConfig().ui,...originalUi}});
     applyWindowMode(win,Boolean(originalUi.miniMode));
     if(originalVisible){win.show();win.focus();}else win.hide();
+    verifying=false;
   }
   publish();await pause();const ui=await inspect();
   await capture('app.png');
@@ -670,14 +741,21 @@ else{
 
     win.on('maximize',()=>{state={...state,maximized:true};publish();});
     win.on('unmaximize',()=>{state={...state,maximized:false};publish();});
+    win.on('focus',handleWindowReturn);
+    win.on('show',handleWindowReturn);
     win.on('close',event=>{if(!quitting){event.preventDefault();win.hide();}});
-    win.webContents.once('did-finish-load',()=>{publish();void refreshAll();});
+    win.webContents.once('did-finish-load',()=>{
+      publish();
+      void refreshAll();
+      void checkAntigravityAuthAndRefresh({forceWhenError:false});
+    });
     globalShortcut.register('CommandOrControl+Shift+U',toggleWindowVisibility);
 
     codexTimer=setInterval(()=>void refreshCodex(),300000);
     museTimer=setInterval(()=>void refreshMuse(),600000);
     agTimer=setInterval(()=>void refreshAntigravity(),900000);
     startClaudeWatcher();
+    startAntigravityWatcher();
   });
   app.on('before-quit',event=>{
     if(quitting)return;
@@ -686,13 +764,17 @@ else{
     clearInterval(codexTimer);
     clearInterval(agTimer);
     clearInterval(museTimer);
+    clearInterval(agAuthPollTimer);
     clearTimeout(claudeWatchDebounce);
+    clearTimeout(agWatchDebounce);
+    clearTimeout(agPostLoginTimer);
     cancelClaudeUpdate();
     globalShortcut.unregisterAll();
     loginManager.cancelAll();
     controller.abort();
-    const closeWatcher=claudeWatcher?claudeWatcher.close().catch(()=>{}):Promise.resolve();
-    Promise.allSettled([...Object.values(inFlight),closeWatcher]).finally(()=>app.quit());
+    const closeClaudeWatcher=claudeWatcher?claudeWatcher.close().catch(()=>{}):Promise.resolve();
+    const closeAgWatcher=agWatcher?agWatcher.close().catch(()=>{}):Promise.resolve();
+    Promise.allSettled([...Object.values(inFlight),agAuthCheckInFlight,closeClaudeWatcher,closeAgWatcher].filter(Boolean)).finally(()=>app.quit());
   });
   app.on('window-all-closed',()=>{});
 }

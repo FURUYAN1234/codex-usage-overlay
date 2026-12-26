@@ -1,10 +1,20 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { access } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 
-// Antigravity CLI へ渡す引数境界（読み取り専用の残量照会のみ許可）
+// Antigravity CLI へ渡す引数境界（読み取り専用の残量照会・認証状態確認のみ許可）
 export const ANTIGRAVITY_CLI_ARGS = Object.freeze(['usage', '--json']);
+export const ANTIGRAVITY_AUTH_STATUS_ARGS = Object.freeze(['login', '--status']);
+
+export function resolveAntigravitySessionPaths({ home = homedir() } = {}) {
+  const base = path.join(home, '.gemini');
+  return [
+    path.join(base, 'antigravity-unified-session'),
+    path.join(base, 'antigravity-cli', 'cache')
+  ];
+}
 
 const MESSAGES = {
   missing: 'Antigravity CLI not found / Antigravity CLIが見つかりません',
@@ -256,4 +266,65 @@ export async function readAntigravityUsage({
     }
   }
   throw lastError || new AntigravityUsageReadError('timeout');
+}
+
+// 認証状態の変化（サインイン完了・アカウント切替）だけを SHA-256 ハッシュで検知する。
+// メールアドレス等の生文字列は絶対に返却・保存しない。
+export async function readAntigravityAuthFingerprint({
+  executable,
+  spawnProcess = spawn,
+  timeoutMs = 10000,
+  signal
+} = {}) {
+  if (signal?.aborted) return null;
+  let command;
+  try {
+    command = executable || await resolveAgyExecutable();
+  } catch {
+    return null;
+  }
+  if (signal?.aborted) return null;
+  return new Promise(resolve => {
+    let child;
+    let finished = false;
+    let stdout = '';
+    let timer;
+    const done = value => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      if (child && !child.killed && child.exitCode === null) {
+        try { child.kill(); } catch {}
+      }
+      resolve(value);
+    };
+    const onAbort = () => done(null);
+    try {
+      child = spawnProcess(command, [...ANTIGRAVITY_AUTH_STATUS_ARGS], {
+        cwd: tmpdir(),
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe']
+      });
+      child.stdout?.setEncoding?.('utf8');
+      child.stdout?.on('data', chunk => {
+        if (!finished && stdout.length < 4096) stdout += chunk.toString('utf8');
+      });
+      child.stderr?.resume?.();
+      child.on('error', () => done(null));
+      child.on('exit', code => {
+        if (code === 0) {
+          const normalized = stdout.replace(/\s+/g, ' ').trim();
+          const fingerprint = createHash('sha256').update(normalized || 'signed_in').digest('hex');
+          done({ signedIn: true, fingerprint });
+        } else {
+          done({ signedIn: false, fingerprint: 'signed_out' });
+        }
+      });
+      timer = setTimeout(() => done(null), timeoutMs);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    } catch {
+      done(null);
+    }
+  });
 }

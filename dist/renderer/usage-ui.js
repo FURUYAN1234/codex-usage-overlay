@@ -342,7 +342,9 @@ function renderProviderSection(id,index,total){
       ?'Showing the last values. / 前回取得した値を表示しています。'
       :id==='claude'
         ?'Check Claude Code statusLine settings or click Refresh. / Claude Code の statusLine 設定を確認するか「更新」をお試しください。'
-        :'Use Sign in or Refresh below. / 下の「ログイン」または「更新」をお試しください。';
+        :id==='antigravity'
+          ?'Sign in to Antigravity to auto-refresh (or click Refresh). / Antigravityにサインインすると自動で更新されます（すぐ反映したい場合は「更新」）。'
+          :'Use Sign in (auto-refreshes after sign-in) or Refresh below. / 下の「ログイン」（完了後に自動更新）または「更新」をお試しください。';
     errEl.textContent=`${slice.error}\n${nextStep}`;
   }
   body.append(errEl);
@@ -434,10 +436,10 @@ function renderProviderSection(id,index,total){
       const actionRow=element('div','provider-actions');
       if(loginState?.active){
         const msg=loginState.code
-          ? `Approve in browser · Code: ${loginState.code} / ブラウザーで承認（コード: ${loginState.code}）`
+          ? `Approve in browser · Code: ${loginState.code} (auto-refreshes when done) / ブラウザーで承認（コード: ${loginState.code}・完了後に自動更新）`
           : loginState.preparing
             ? 'Preparing sign-in… / ログイン画面を準備中…'
-            : 'Opening browser for sign-in… / ブラウザーでログイン画面を開いています…';
+            : 'Complete sign-in in browser — auto-refreshes when done (or click Refresh) / ブラウザーでサインインしてください（完了後に自動更新・手動は右下の「更新」）';
         actionRow.append(element('span','login-status',msg));
         const cancelBtn=element('button','cancel-btn','Cancel / 中止');
         cancelBtn.type='button';

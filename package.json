@@ -1,6 +1,6 @@
 {
   "name": "codex-usage-overlay",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Windows overlay for Codex, Antigravity, Muse and Claude usage limits / Codex・Antigravity・Muse・Claudeの利用枠残量を表示するWindowsアプリ",
   "author": "FURU / FURUYAN1234",
   "license": "SEE LICENSE IN LICENSE",

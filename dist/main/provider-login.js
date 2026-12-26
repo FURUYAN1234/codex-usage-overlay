@@ -69,7 +69,7 @@ export async function resolveLoginCommand(providerId) {
 export function createLoginManager({ openExternal, spawnProcess = spawn, resolveCommand = resolveLoginCommand, onStateChange, onComplete } = {}) {
   const active = new Map();
 
-  function cancel(providerId) {
+  function cancel(providerId, { notifyIfOpened = true } = {}) {
     const entry = active.get(providerId);
     if (!entry) return;
     entry.cancelled = true;
@@ -77,14 +77,17 @@ export function createLoginManager({ openExternal, spawnProcess = spawn, resolve
     try { entry.child.kill(); } catch {}
     active.delete(providerId);
     onStateChange?.(providerId, null);
+    if (notifyIfOpened && (entry.openedUrl || entry.selfOpensBrowser)) {
+      onComplete?.(providerId, false, { cancelled: true, maybeSignedIn: true });
+    }
   }
 
   function cancelAll() {
-    for (const id of [...active.keys()]) cancel(id);
+    for (const id of [...active.keys()]) cancel(id, { notifyIfOpened: false });
   }
 
   async function start(providerId) {
-    cancel(providerId);
+    cancel(providerId, { notifyIfOpened: false });
     onStateChange?.(providerId, { active: true, code: null, opened: false, preparing: true });
     const spec = await resolveCommand(providerId);
     if (!spec) {
@@ -104,17 +107,19 @@ export function createLoginManager({ openExternal, spawnProcess = spawn, resolve
       return false;
     }
 
+    const selfOpensBrowser = providerId === 'antigravity' || providerId === 'codex';
     const entry = {
       child,
       cancelled: false,
       openedUrl: null,
+      selfOpensBrowser,
       sentEnter: false,
       code: null,
       buffer: '',
-      timer: setTimeout(() => cancel(providerId), 300_000)
+      timer: setTimeout(() => cancel(providerId, { notifyIfOpened: true }), 300_000)
     };
     active.set(providerId, entry);
-    onStateChange?.(providerId, { active: true, code: null, opened: false, preparing: false });
+    onStateChange?.(providerId, { active: true, code: null, opened: selfOpensBrowser, preparing: false });
 
     const handleOutput = chunk => {
       if (entry.cancelled) return;
@@ -157,7 +162,7 @@ export function createLoginManager({ openExternal, spawnProcess = spawn, resolve
       clearTimeout(entry.timer);
       active.delete(providerId);
       onStateChange?.(providerId, null);
-      onComplete?.(providerId, code === 0);
+      onComplete?.(providerId, code === 0, { cancelled: false, maybeSignedIn: true });
     });
     return true;
   }

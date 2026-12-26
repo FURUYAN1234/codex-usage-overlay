@@ -672,3 +672,81 @@ test('Windowless login extracts official device URL/code, rejects untrusted host
   await new Promise(r => setTimeout(r, 10));
   assert.deepEqual(completed, { id: 'muse', ok: true });
 });
+
+test('Antigravity auth fingerprint checks read-only login --status, hashes identity, and detects account switch or sign-out', async () => {
+  const seenArgs = [];
+  const makeSpawn = (stdoutText, exitCode) => (_cmd, args) => {
+    seenArgs.push([...args]);
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => true;
+    queueMicrotask(() => {
+      if (stdoutText) child.stdout.end(stdoutText);
+      else child.stdout.end();
+      child.emit('exit', exitCode);
+    });
+    return child;
+  };
+
+  const accA = await agApi.readAntigravityAuthFingerprint({
+    executable: 'agy.exe',
+    spawnProcess: makeSpawn('Signed in as secret-user-a@example.com (Google OAuth).\n', 0)
+  });
+  const accB = await agApi.readAntigravityAuthFingerprint({
+    executable: 'agy.exe',
+    spawnProcess: makeSpawn('Signed in as secret-user-b@example.com (Google OAuth).\n', 0)
+  });
+  const signedOut = await agApi.readAntigravityAuthFingerprint({
+    executable: 'agy.exe',
+    spawnProcess: makeSpawn('Not signed in.\n', 1)
+  });
+
+  assert.deepEqual(seenArgs, [['login', '--status'], ['login', '--status'], ['login', '--status']]);
+  assert.equal(accA.signedIn, true);
+  assert.match(accA.fingerprint, /^[a-f0-9]{64}$/);
+  assert.equal(JSON.stringify(accA).includes('secret-user-a'), false);
+  assert.equal(accB.signedIn, true);
+  assert.notEqual(accA.fingerprint, accB.fingerprint);
+  assert.deepEqual(signedOut, { signedIn: false, fingerprint: 'signed_out' });
+});
+
+test('Login manager still notifies auto-refresh opportunity on non-zero exit or post-browser cancel', async () => {
+  const events = [];
+  const spawnFake = () => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.stdin = new Writable({ write(_c, _e, d) { d(); } });
+    child.kill = () => { queueMicrotask(() => child.emit('exit', null)); return true; };
+    return child;
+  };
+
+  let currentChild;
+  const mgr = loginApi.createLoginManager({
+    openExternal: () => {},
+    resolveCommand: async () => ({ command: 'agy.exe', args: ['login'], autoOpenBrowser: true }),
+    spawnProcess: () => { currentChild = spawnFake(); return currentChild; },
+    onComplete: (id, ok, meta) => events.push({ id, ok, meta })
+  });
+
+  await mgr.start('antigravity');
+  currentChild.emit('exit', 1);
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(events[0], { id: 'antigravity', ok: false, meta: { cancelled: false, maybeSignedIn: true } });
+
+  await mgr.start('antigravity');
+  mgr.cancel('antigravity');
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(events[1], { id: 'antigravity', ok: false, meta: { cancelled: true, maybeSignedIn: true } });
+});
+
+test('Real Antigravity auth fingerprint returns hashed status without leaking email when agy CLI is present', async () => {
+  const exe = await agApi.resolveAgyExecutable().catch(() => null);
+  if (!exe) return;
+  const res = await agApi.readAntigravityAuthFingerprint({ executable: exe, timeoutMs: 15000 });
+  assert.ok(res && typeof res.signedIn === 'boolean');
+  assert.equal(JSON.stringify(res).includes('@'), false);
+  if (res.signedIn) assert.match(res.fingerprint, /^[a-f0-9]{64}$/);
+  else assert.equal(res.fingerprint, 'signed_out');
+});
