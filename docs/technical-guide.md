@@ -1,4 +1,4 @@
-# AI Usage v1.5.2 · Technical guide / 技術解説
+# AI Usage v1.5.3 · Technical guide / 技術解説
 
 ## What “remaining” measures / 残り枠の定義
 
@@ -18,6 +18,6 @@ A failed read preserves available prior readings with their original times. A Gr
 
 Use `npm run smoke` to exercise normalization, delayed processes, missing data and authorization transitions. To check the UI, compare the timestamps before and after Refresh and check one delayed and one healthy card independently. / `npm run smoke` で数値変換、遅延、欠損、認証状態の変化を検査します。画面では更新前後の時刻を比較し、遅いカードと正常なカードを個別に確認します。
 
-AI Usage has no developer API key setup. The separate [Local API Check](https://github.com/FURUYAN1234/furu-local-api-check) can distinguish a signed-in Grok CLI from optional API access. / AI Usageに開発者用APIキーの設定はありません。別のローカルAPI検証ツールでは、Grok CLIのログイン状態と任意のAPI接続を区別して確認できます。
+AI Usage uses the official CLI sign-in for plan usage. A developer API test measures different access and is unnecessary here. / AI Usageは公式CLIのログインを利用します。残量の確認に開発者向けAPIの登録・接続テストは不要です。
 
 [User manual / 操作マニュアル](AI_Usage_Manual_JA.pdf) · [Project / プロジェクト](https://github.com/FURUYAN1234/codex-usage-overlay)

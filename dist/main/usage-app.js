@@ -272,6 +272,9 @@ async function refreshGrok(afterLogin=false){
       const transient=data.status==='unknown'||(afterLogin&&data.status==='signed-out');
       if(data.status==='ok'){successfulReads.grok++;grokRetryCount=0;}
       const retry=transient&&grokRetryCount<1;
+      if(data.status==='unknown'){
+        data.message=retry?'応答が遅れています。20秒後に再試行します。':'取得できませんでした。「更新」で再試行できます。';
+      }
       if(retry){
         grokRetryCount++;
         grokRetryTimer=setTimeout(()=>void refreshGrok(afterLogin),20000);
@@ -670,7 +673,7 @@ async function verifyOnce(){
       }
     },{now,integration:{mode:'managed',managed:true,hasCustom:false}});
 
-    const allFour={version:app.getVersion(),
+    const allFive={version:app.getVersion(),
       data:sampleCodex,refreshing:false,error:null,pinned:true,
       antigravity:{data:sampleAg,refreshing:false,error:null},
       muse:{data:sampleMuse,refreshing:false,error:null},
@@ -678,18 +681,18 @@ async function verifyOnce(){
       claude:{data:sampleClaude,refreshing:false,error:null},
       ui:{providerOrder:[...PROVIDER_IDS],collapsed:{codex:false,antigravity:false,muse:false,claude:false,grok:false},miniMode:false}
     };
-    ui=await fixture(allFour);
-    const authFixture=await fixture({...allFour,grok:{data:{status:'signed-out',message:'Sign in',buckets:[]},refreshing:false,error:null}});
+    ui=await fixture(allFive);
+    const authFixture=await fixture({...allFive,grok:{data:{status:'signed-out',message:'Sign in',buckets:[]},refreshing:false,error:null}});
     checks.grokLogin=authFixture.text.includes('Grok Buildにログイン')&&!authFixture.text.includes('grok login');
-    ui=await fixture(allFour);
+    ui=await fixture(allFive);
     checks.grokSample=ui.grokNumbers.join(',')==='57'&&ui.text.includes('Grok Build');
-    checks.allFourSample=ui.codexNumbers.join(',')==='72,38'&&ui.agNumbers.join(',')==='86,96,100,100'
+    checks.allFiveSample=ui.codexNumbers.join(',')==='72,38'&&ui.agNumbers.join(',')==='86,96,100,100'
       &&ui.museNumbers.join(',')==='82,65'&&ui.claudeNumbers.join(',')==='76,59'
       &&ui.credits==='1,250.56'&&!ui.overflow;
     await capture('sample-all-five.png');
 
     // 折りたたみ検証（未加入サービスの折りたたみを模擬）
-    ui=await fixture({...allFour,ui:{...allFour.ui,collapsed:{codex:false,antigravity:false,muse:true,claude:true}}});
+    ui=await fixture({...allFive,ui:{...allFive.ui,collapsed:{codex:false,antigravity:false,muse:true,claude:true}}});
     checks.collapseSample=ui.collapsed.join(',')==='muse,claude'&&!ui.overflow;
     await capture('sample-collapsed.png');
 
@@ -706,6 +709,8 @@ async function verifyOnce(){
     const miniBounds=win.getBounds();
     ui=await inspect();
     checks.miniMode=state.ui.miniMode===true&&ui.miniVisible&&miniBounds.height<=110&&ui.miniChips.length>=1&&!ui.overflow;
+    ui=await fixture({...allFive,ui:{...allFive.ui,miniMode:true}});
+    checks.miniSample=ui.miniChips.length===5&&ui.miniChips[4].includes('57%')&&!ui.overflow;
     await capture('sample-mini.png');
     await win.webContents.executeJavaScript(`document.querySelector('#mini-expand').click()`);await pause();
     checks.miniRestore=state.ui.miniMode===false&&win.getBounds().height>=360;
@@ -773,7 +778,7 @@ async function verifyOnce(){
     ui,
     checks,
     successfulReads,
-    uiChecksPass:!failure&&Object.keys(checks).length===20&&Object.values(checks).every(Boolean),
+    uiChecksPass:!failure&&Object.keys(checks).length===21&&Object.values(checks).every(Boolean),
     failure
   },null,2));
   if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();
