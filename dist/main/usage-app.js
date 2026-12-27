@@ -1,3 +1,4 @@
+import {readGrokUsage,normalizeGrokUsage} from '../monitor/grok-usage.js';
 import {app,clipboard,ipcMain,Menu,nativeImage,shell,Tray,globalShortcut} from 'electron';
 import {spawn} from 'node:child_process';
 import {access,writeFile,mkdir} from 'node:fs/promises';
@@ -38,17 +39,20 @@ if(process.env.CODEX_USAGE_USER_DATA_DIR){
   app.setPath('userData',process.env.CODEX_USAGE_USER_DATA_DIR);
 }
 
-let win,tray,codexTimer,agTimer,museTimer,claudeWatcher,claudeWatchDebounce,claudeUpdateController;
+let grokRetryTimer,grokRetryCount=0,grokLoginRevision=0;
+let win,tray,codexTimer,agTimer,museTimer,grokTimer,claudeWatcher,claudeWatchDebounce,claudeUpdateController;
 let agWatcher,agWatchDebounce,agAuthPollTimer,agPostLoginTimer;
 let agAuthCheckInFlight=null,lastAgAuthFingerprint=null,lastFocusCheckAt=0;
 let quitting=false,verified=false,verifying=false,lastFullHeight=null;
-let collapsedTouched={codex:false,antigravity:false,muse:false,claude:false};
-const inFlight={codex:null,antigravity:null,muse:null,claude:null};
-const initialDone={codex:false,antigravity:false,muse:false,claude:false};
-const successfulReads={codex:0,antigravity:0,muse:0,claude:0};
+let collapsedTouched={codex:false,antigravity:false,muse:false,claude:false,grok:false};
+const inFlight={codex:null,antigravity:null,muse:null,claude:null,grok:null};
+const initialDone={codex:false,antigravity:false,muse:false,claude:false,grok:false};
+const successfulReads={codex:0,antigravity:0,muse:0,claude:0,grok:0};
 let refreshRequests=0;
 
+let grokReadController;
 let state={
+  version:app.getVersion(),startedAt:{},signInNeeded:{},
   data:null,
   refreshing:false,
   error:null,
@@ -56,10 +60,11 @@ let state={
   maximized:false,
   antigravity:{data:null,refreshing:false,error:null},
   muse:{data:null,refreshing:false,error:null},
+  grok:{data:null,refreshing:false,error:null},
   claude:{data:null,refreshing:false,error:null},
   ui:{
     providerOrder:[...PROVIDER_IDS],
-    collapsed:{codex:false,antigravity:false,muse:false,claude:false},
+    collapsed:{codex:false,antigravity:false,muse:false,claude:false,grok:false},
     miniMode:false,
     login:{},
     claudeUpdate:null
@@ -70,6 +75,12 @@ const controller=new AbortController();
 const loginManager=createLoginManager({
   openExternal:url=>shell.openExternal(url),
   onStateChange:(providerId,status)=>{
+    if(providerId==='grok'&&status?.preparing){
+      grokLoginRevision++;
+      grokReadController?.abort();
+      clearTimeout(grokRetryTimer);
+      state={...state,grok:{data:null,error:null,refreshing:true}};
+    }
     const nextLogin={...(state.ui.login||{})};
     if(status)nextLogin[providerId]=status;
     else delete nextLogin[providerId];
@@ -77,6 +88,14 @@ const loginManager=createLoginManager({
     publish();
   },
   onComplete:(providerId,ok,meta)=>{
+    if(providerId==='grok'){
+      if(!quitting){
+        grokLoginRevision++;
+        grokRetryCount=0;
+        void Promise.resolve(inFlight.grok).then(()=>refreshGrok(true));
+      }
+      return;
+    }
     if(!ok&&!meta?.maybeSignedIn)return;
     if(providerId==='codex')void refreshCodex();
     else if(providerId==='antigravity'){
@@ -173,12 +192,31 @@ async function maybeVerify(){
   if(Object.values(initialDone).every(Boolean))await verifyOnce();
 }
 
+function beginRead(id){
+  state.startedAt={...state.startedAt,[id]:Date.now()};
+  state.signInNeeded={...state.signInNeeded,[id]:false};
+}
+const recoveryTimers=new Map();
+function retryOnce(id,err,refresh){
+  state.signInNeeded[id]=err.code==='account';
+  if(!['connection','timeout','network','cleanup'].includes(err.code)||recoveryTimers.has(id))return;
+  const timer=setTimeout(async()=>{
+    if(!quitting)await refresh();
+    recoveryTimers.delete(id);
+  },20000);
+  recoveryTimers.set(id,timer);
+}
+function clearRecovery(id){
+  clearTimeout(recoveryTimers.get(id));
+  recoveryTimers.delete(id);
+}
 async function refreshCodex(){
   if(inFlight.codex)return inFlight.codex;
+  beginRead('codex');
   state={...state,refreshing:true};publish();
   inFlight.codex=(async()=>{
-    try{const data=await readAccountUsage({signal:controller.signal});successfulReads.codex++;state={...state,data,error:null};}
-    catch(error){state={...state,error:usageErrorMessage(error)};}
+    try{const data=await readAccountUsage({signal:controller.signal});successfulReads.codex++;clearRecovery('codex');state={...state,data,error:null};}
+    catch(error){retryOnce('codex',error,refreshCodex);state={...state,error:usageErrorMessage(error)};}
     finally{state={...state,refreshing:false};inFlight.codex=null;initialDone.codex=true;publish();}
     await maybeVerify();
   })();
@@ -187,10 +225,11 @@ async function refreshCodex(){
 
 async function refreshAntigravity(){
   if(inFlight.antigravity)return inFlight.antigravity;
+  beginRead('antigravity');
   state={...state,antigravity:{...state.antigravity,refreshing:true}};publish();
   inFlight.antigravity=(async()=>{
-    try{const data=await readAntigravityUsage({signal:controller.signal});successfulReads.antigravity++;state={...state,antigravity:{...state.antigravity,data,error:null}};}
-    catch(error){state={...state,antigravity:{...state.antigravity,error:antigravityErrorMessage(error)}};}
+    try{const data=await readAntigravityUsage({signal:controller.signal,maxAttempts:1});successfulReads.antigravity++;clearRecovery('antigravity');state={...state,antigravity:{...state.antigravity,data,error:null}};}
+    catch(error){retryOnce('antigravity',error,refreshAntigravity);state={...state,antigravity:{...state.antigravity,error:antigravityErrorMessage(error)}};}
     finally{state={...state,antigravity:{...state.antigravity,refreshing:false}};inFlight.antigravity=null;initialDone.antigravity=true;publish();}
     await maybeVerify();
   })();
@@ -199,14 +238,15 @@ async function refreshAntigravity(){
 
 async function refreshMuse(){
   if(inFlight.muse)return inFlight.muse;
+  beginRead('muse');
   state={...state,muse:{...state.muse,refreshing:true}};publish();
   inFlight.muse=(async()=>{
     try{
       const data=await readMuseUsage({signal:controller.signal});
-      successfulReads.muse++;
+      successfulReads.muse++;clearRecovery('muse');
       state={...state,muse:{...state.muse,data,error:null}};
       autoCollapseUnsubscribed('muse',data?.status==='unavailable');
-    }catch(error){
+    }catch(error){retryOnce('muse',error,refreshMuse);
       state={...state,muse:{...state.muse,error:museErrorMessage(error)}};
       if(error instanceof MuseUsageReadError&&error.code==='missing'){
         autoCollapseUnsubscribed('muse',true);
@@ -217,8 +257,43 @@ async function refreshMuse(){
   return inFlight.muse;
 }
 
+async function refreshGrok(afterLogin=false){
+  if(quitting||state.ui.login?.grok?.active)return;
+  if(inFlight.grok)return inFlight.grok;
+  beginRead('grok');
+  clearTimeout(grokRetryTimer);
+  const revision=grokLoginRevision;
+  state={...state,grok:{...state.grok,refreshing:true}};publish();
+  inFlight.grok=(async()=>{
+    try{
+      grokReadController=new AbortController();
+      const data=await readGrokUsage({signal:grokReadController.signal});
+      if(quitting||revision!==grokLoginRevision)return;
+      const transient=data.status==='unknown'||(afterLogin&&data.status==='signed-out');
+      if(data.status==='ok'){successfulReads.grok++;grokRetryCount=0;}
+      const retry=transient&&grokRetryCount<1;
+      if(retry){
+        grokRetryCount++;
+        grokRetryTimer=setTimeout(()=>void refreshGrok(afterLogin),20000);
+      }
+      const retain=transient&&state.grok.data?.status==='ok';
+      state={...state,grok:retain
+        ?{data:state.grok.data,refreshing:false,error:retry?'応答が遅れています。20秒後に再試行します。':'取得できませんでした。「更新」で再試行できます。'}
+        :{data,refreshing:false,error:null}};
+      autoCollapseUnsubscribed('grok',data.status==='missing');
+    }finally{
+      grokReadController=null;
+      if(revision===grokLoginRevision)state.grok.refreshing=false;
+      inFlight.grok=null;initialDone.grok=true;if(!quitting)publish();
+    }
+    if(!quitting)await maybeVerify();
+  })();
+  return inFlight.grok;
+}
+
 async function refreshClaude(){
   if(inFlight.claude)return inFlight.claude;
+  beginRead('claude');
   state={...state,claude:{...state.claude,refreshing:true}};publish();
   inFlight.claude=(async()=>{
     try{const data=await readClaudeUsage({signal:controller.signal});successfulReads.claude++;state={...state,claude:{...state.claude,data,error:null}};}
@@ -279,7 +354,7 @@ async function handleClaudeUpdate(){
         quitting=true;
         clearInterval(codexTimer);
         clearInterval(agTimer);
-        clearInterval(museTimer);
+        clearInterval(museTimer);clearInterval(grokTimer);clearTimeout(grokRetryTimer);
         clearTimeout(claudeWatchDebounce);
         globalShortcut.unregisterAll();
         loginManager.cancelAll();
@@ -312,7 +387,7 @@ function cancelClaudeUpdate(){
 }
 
 async function checkAntigravityAuthAndRefresh({forceWhenError=true}={}){
-  if(quitting||verifying||agAuthCheckInFlight)return;
+  if(quitting||verifying||agAuthCheckInFlight||inFlight.antigravity)return;
   agAuthCheckInFlight=(async()=>{
     try{
       const status=await readAntigravityAuthFingerprint({signal:controller.signal});
@@ -353,7 +428,7 @@ function startAntigravityWatcher(){
   // 未ログイン・エラー中やログイン待機中のみ 15 秒間隔で軽量な認証変化検知を行い、サインイン完了を自動反映する
   agAuthPollTimer=setInterval(()=>{
     if(quitting||verifying)return;
-    const watching=Boolean(state.antigravity.error||!state.antigravity.data||state.ui.login?.antigravity?.active);
+    const watching=Boolean(state.signInNeeded.antigravity||state.ui.login?.antigravity?.active);
     if(watching)void checkAntigravityAuthAndRefresh({forceWhenError:true});
   },15000);
 }
@@ -365,8 +440,8 @@ function handleWindowReturn(){
   lastFocusCheckAt=now;
   // サインイン・アカウント切替後に画面へ戻ったタイミングで自動検知＆再取得
   void checkAntigravityAuthAndRefresh({forceWhenError:true});
-  if(state.error||!state.data)void refreshCodex();
-  if(state.muse.error||!state.muse.data)void refreshMuse();
+  if(state.signInNeeded.codex)void refreshCodex();
+  if(state.signInNeeded.muse)void refreshMuse();
 }
 
 async function startClaudeWatcher(){
@@ -389,7 +464,7 @@ async function startClaudeWatcher(){
 }
 
 async function refreshAll(){
-  await Promise.allSettled([refreshCodex(),refreshAntigravity(),refreshMuse(),refreshClaude()]);
+  await Promise.allSettled([refreshCodex(),refreshAntigravity(),refreshMuse(),refreshClaude(),refreshGrok()]);
 }
 
 const currentMainDir=path.dirname(fileURLToPath(import.meta.url));
@@ -438,14 +513,16 @@ async function openManualPdf(){
 }
 
 function startProviderLogin(providerId){
-  if(!['codex','antigravity','muse'].includes(providerId))return;
+  if(!['codex','antigravity','muse','grok'].includes(providerId))return;
   if(win&&!win.isDestroyed()){
     if(state.ui.miniMode)toggleMiniMode();
     if(state.ui.collapsed?.[providerId])toggleCollapse(providerId);
     win.show();
     win.focus();
   }
-  void loginManager.start(providerId);
+  void loginManager.start(providerId).then(started=>{
+    if(!started&&providerId==='grok')void refreshGrok();
+  });
 }
 
 function buildCommonMenuItems(){
@@ -463,7 +540,8 @@ function buildCommonMenuItems(){
       submenu:[
         {label:'Codex',click:()=>startProviderLogin('codex')},
         {label:'Antigravity',click:()=>startProviderLogin('antigravity')},
-        {label:'Muse Code',click:()=>startProviderLogin('muse')}
+        {label:'Muse Code',click:()=>startProviderLogin('muse')},
+        {label:'Grok Build',click:()=>startProviderLogin('grok')}
       ]
     },
     ...claudeItems
@@ -527,6 +605,7 @@ async function verifyOnce(){
     codexNumbers:[...document.querySelectorAll('#buckets .number')].map(e=>e.textContent),
     agNumbers:[...document.querySelectorAll('#antigravity-buckets .number')].map(e=>e.textContent),
     museNumbers:[...document.querySelectorAll('#muse-buckets .number')].map(e=>e.textContent),
+    grokNumbers:[...document.querySelectorAll('#grok-buckets .number')].map(e=>e.textContent),
     claudeNumbers:[...document.querySelectorAll('#claude-buckets .number')].map(e=>e.textContent),
     credits:document.querySelector('#credits')?.textContent||'',
     errorVisible:!document.querySelector('#error')?.hidden,
@@ -542,8 +621,24 @@ async function verifyOnce(){
     const agWin=state.antigravity?.data?.buckets.flatMap(b=>[b.primary,b.secondary].filter(Boolean))||[];
     checks.liveCodexAndAg=codexWin.length>0&&codexWin.every((v,i)=>ui.codexNumbers[i]===fmt(v.remainingPercent))
       &&agWin.length>0&&agWin.every((v,i)=>ui.agNumbers[i]===fmt(v.remainingPercent));
-    checks.liveLayout=!ui.overflow&&!ui.refreshDisabled&&ui.order.join(',')==='codex,antigravity,muse,claude';
+    const liveGrok=state.grok?.data;
+    checks.liveGrok=liveGrok?.status==='ok'
+      ?ui.grokNumbers[0]===fmt(liveGrok.buckets[0].primary.remainingPercent)
+      :liveGrok?.status==='signed-out'||liveGrok?.status==='missing';
+    checks.liveLayout=!ui.overflow&&!ui.refreshDisabled&&ui.order.join(',')==='codex,antigravity,muse,claude,grok';
 
+    checks.versionAndManual=ui.text.includes('v'+app.getVersion())&&ui.text.includes('マニュアル');
+    const before={...successfulReads};
+    const pressedAt=Date.now();
+    await win.webContents.executeJavaScript("document.querySelector('#refresh').click()");
+    await new Promise(resolve=>setTimeout(resolve,1600));
+    const during=await inspect();
+    checks.refreshResponsive=refreshRequests===1&&!during.refreshDisabled&&!during.overflow;
+    while(Object.values(inFlight).some(Boolean)&&Date.now()-pressedAt<70000)await pause();
+    await pause();
+    ui=await inspect();
+    checks.liveManualRefresh=['codex','antigravity','grok'].every(id=>successfulReads[id]>before[id])
+      &&!ui.refreshDisabled&&!state.grok.refreshing&&!state.grok.error&&!state.error&&!state.antigravity.error;
     const liveState=structuredClone(state);
     const fixture=async value=>{win.webContents.send('usage:state',value);await pause();return inspect();};
     const now=Date.now(),sec=Math.floor(now/1000);
@@ -575,18 +670,23 @@ async function verifyOnce(){
       }
     },{now,integration:{mode:'managed',managed:true,hasCustom:false}});
 
-    const allFour={
+    const allFour={version:app.getVersion(),
       data:sampleCodex,refreshing:false,error:null,pinned:true,
       antigravity:{data:sampleAg,refreshing:false,error:null},
       muse:{data:sampleMuse,refreshing:false,error:null},
+      grok:{data:normalizeGrokUsage({status:'ok',plan:'Pro',period:'weekly',usedPercent:43,resetsAt:new Date(Date.now()+3600000).toISOString()}),refreshing:false,error:null},
       claude:{data:sampleClaude,refreshing:false,error:null},
-      ui:{providerOrder:[...PROVIDER_IDS],collapsed:{codex:false,antigravity:false,muse:false,claude:false},miniMode:false}
+      ui:{providerOrder:[...PROVIDER_IDS],collapsed:{codex:false,antigravity:false,muse:false,claude:false,grok:false},miniMode:false}
     };
     ui=await fixture(allFour);
+    const authFixture=await fixture({...allFour,grok:{data:{status:'signed-out',message:'Sign in',buckets:[]},refreshing:false,error:null}});
+    checks.grokLogin=authFixture.text.includes('Grok Buildにログイン')&&!authFixture.text.includes('grok login');
+    ui=await fixture(allFour);
+    checks.grokSample=ui.grokNumbers.join(',')==='57'&&ui.text.includes('Grok Build');
     checks.allFourSample=ui.codexNumbers.join(',')==='72,38'&&ui.agNumbers.join(',')==='86,96,100,100'
       &&ui.museNumbers.join(',')==='82,65'&&ui.claudeNumbers.join(',')==='76,59'
       &&ui.credits==='1,250.56'&&!ui.overflow;
-    await capture('sample-all-four.png');
+    await capture('sample-all-five.png');
 
     // 折りたたみ検証（未加入サービスの折りたたみを模擬）
     ui=await fixture({...allFour,ui:{...allFour.ui,collapsed:{codex:false,antigravity:false,muse:true,claude:true}}});
@@ -616,7 +716,7 @@ async function verifyOnce(){
       open:!document.querySelector('#app-menu-popover').hidden,
       items:[...document.querySelectorAll('#app-menu-popover [data-relogin]')].map(b=>b.dataset.relogin)
     })`);
-    checks.appMenu=menuCheck.open&&menuCheck.items.join(',')==='codex,antigravity,muse';
+    checks.appMenu=menuCheck.open&&menuCheck.items.join(',')==='codex,antigravity,muse,grok';
     await capture('sample-menu.png');
     await win.webContents.executeJavaScript(`document.querySelector('#app-menu').click()`);await pause();
 
@@ -673,7 +773,7 @@ async function verifyOnce(){
     ui,
     checks,
     successfulReads,
-    uiChecksPass:!failure&&Object.keys(checks).length===14&&Object.values(checks).every(Boolean),
+    uiChecksPass:!failure&&Object.keys(checks).length===20&&Object.values(checks).every(Boolean),
     failure
   },null,2));
   if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();
@@ -752,6 +852,7 @@ else{
     globalShortcut.register('CommandOrControl+Shift+U',toggleWindowVisibility);
 
     codexTimer=setInterval(()=>void refreshCodex(),300000);
+    grokTimer=setInterval(()=>void refreshGrok(),300000);
     museTimer=setInterval(()=>void refreshMuse(),600000);
     agTimer=setInterval(()=>void refreshAntigravity(),900000);
     startClaudeWatcher();
@@ -763,7 +864,7 @@ else{
     quitting=true;
     clearInterval(codexTimer);
     clearInterval(agTimer);
-    clearInterval(museTimer);
+    clearInterval(museTimer);clearInterval(grokTimer);clearTimeout(grokRetryTimer);
     clearInterval(agAuthPollTimer);
     clearTimeout(claudeWatchDebounce);
     clearTimeout(agWatchDebounce);
@@ -772,6 +873,8 @@ else{
     globalShortcut.unregisterAll();
     loginManager.cancelAll();
     controller.abort();
+    grokReadController?.abort();
+    for(const timer of recoveryTimers.values())clearTimeout(timer);
     const closeClaudeWatcher=claudeWatcher?claudeWatcher.close().catch(()=>{}):Promise.resolve();
     const closeAgWatcher=agWatcher?agWatcher.close().catch(()=>{}):Promise.resolve();
     Promise.allSettled([...Object.values(inFlight),agAuthCheckInFlight,closeClaudeWatcher,closeAgWatcher].filter(Boolean)).finally(()=>app.quit());

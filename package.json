@@ -1,7 +1,7 @@
 {
   "name": "codex-usage-overlay",
-  "version": "1.4.2",
-  "description": "Windows overlay for Codex, Antigravity, Muse and Claude usage limits / Codex・Antigravity・Muse・Claudeの利用枠残量を表示するWindowsアプリ",
+  "version": "1.5.2",
+  "description": "Windows usage monitor for Codex, Antigravity, Muse Code, Claude Code and Grok Build",
   "author": "FURU / FURUYAN1234",
   "license": "SEE LICENSE IN LICENSE",
   "repository": "github:FURUYAN1234/codex-usage-overlay",
@@ -40,6 +40,7 @@
       "dist/monitor/account-usage.js",
       "dist/monitor/antigravity-usage.js",
       "dist/monitor/muse-usage.js",
+      "dist/monitor/grok-usage.js",
       "dist/monitor/claude-usage.js",
       "dist/monitor/claude-statusline-helper.cjs",
       "dist/config/store.js",

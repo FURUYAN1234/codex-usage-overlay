@@ -15,6 +15,7 @@
 !/dist/monitor/
 !/dist/monitor/account-usage.js
 !/dist/monitor/antigravity-usage.js
+!/dist/monitor/grok-usage.js
 !/dist/monitor/muse-usage.js
 !/dist/monitor/claude-usage.js
 !/dist/monitor/claude-statusline-helper.cjs
@@ -64,3 +65,5 @@ scripts/probe-server.mjs
 scripts/render-public-assets.mjs
 scripts/publication-*.mjs
 scripts/publication-*.ps1
+
+!/docs/technical-guide.md

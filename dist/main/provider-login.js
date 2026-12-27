@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
+import { join } from 'node:path';
 import { resolveCodexExecutable } from '../monitor/account-usage.js';
 import { resolveAgyExecutable } from '../monitor/antigravity-usage.js';
 import { resolveMuseCommand } from '../monitor/muse-usage.js';
@@ -45,6 +46,10 @@ export function extractLoginHints(text) {
 }
 
 export async function resolveLoginCommand(providerId) {
+  if (providerId === 'grok') {
+    return { command: join(homedir(), '.grok', 'bin', process.platform === 'win32' ? 'grok.exe' : 'grok'),
+      args: ['login', '--oauth'], autoOpenBrowser: false };
+  }
   if (providerId === 'muse') {
     const target = await resolveMuseCommand().catch(() => null);
     if (!target) return null;
@@ -107,7 +112,7 @@ export function createLoginManager({ openExternal, spawnProcess = spawn, resolve
       return false;
     }
 
-    const selfOpensBrowser = providerId === 'antigravity' || providerId === 'codex';
+    const selfOpensBrowser = providerId === 'grok' || providerId === 'antigravity' || providerId === 'codex';
     const entry = {
       child,
       cancelled: false,
@@ -123,6 +128,7 @@ export function createLoginManager({ openExternal, spawnProcess = spawn, resolve
 
     const handleOutput = chunk => {
       if (entry.cancelled) return;
+      if (providerId === 'grok') return; // OAuth opens its own browser. Discard authentication output.
       entry.buffer += chunk.toString('utf8');
       if (entry.buffer.length > 32 * 1024) entry.buffer = entry.buffer.slice(-16 * 1024);
       const hints = extractLoginHints(entry.buffer);

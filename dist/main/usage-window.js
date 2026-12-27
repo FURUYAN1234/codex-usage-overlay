@@ -30,8 +30,8 @@ export function fitFullWindowHeight(win,contentHeight){
 }
 
 export function miniWidthForCount(visibleCount){
-  const count=Math.max(1,Math.min(4,Number.isFinite(visibleCount)?Math.round(visibleCount):4));
-  return [330,430,525,620][count-1];
+  const count=Math.max(1,Math.min(5,Number.isFinite(visibleCount)?Math.round(visibleCount):4));
+  return [330,430,525,620,715][count-1];
 }
 
 export function applyWindowMode(win,miniMode,preferredFullHeight,visibleCount=4){

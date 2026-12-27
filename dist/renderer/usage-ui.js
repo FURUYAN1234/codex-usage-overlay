@@ -1,8 +1,9 @@
-const DEFAULT_ORDER=['codex','antigravity','muse','claude'];
+const DEFAULT_ORDER=['codex','antigravity','muse','claude','grok'];
 const PROVIDER_META={
   codex:{badge:'Codex',short:'C',fallbackTitle:'Codex'},
   antigravity:{badge:'Antigravity',short:'AG',fallbackTitle:'Antigravity'},
   muse:{badge:'Muse',short:'M',fallbackTitle:'Muse'},
+  grok:{badge:'Grok Build',short:'G',fallbackTitle:'Grok Build'},
   claude:{badge:'Claude',short:'Cl',fallbackTitle:'Claude'}
 };
 
@@ -10,6 +11,7 @@ let state={
   data:null,refreshing:true,error:null,pinned:true,
   antigravity:{data:null,refreshing:true,error:null},
   muse:{data:null,refreshing:true,error:null},
+  grok:{data:null,refreshing:true,error:null},
   claude:{data:null,refreshing:true,error:null},
   ui:{providerOrder:[...DEFAULT_ORDER],collapsed:{},miniMode:false}
 };
@@ -20,7 +22,18 @@ const resetTime=new Intl.DateTimeFormat('en-GB',{year:'numeric',month:'short',da
 const updateTime=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
 const unavailable='Unavailable / 取得不可';
 
-$('#refresh').addEventListener('click',()=>window.codexUsage.refresh());
+// Disable briefly for click acknowledgement only. Each provider owns its pending read.
+function requestRefresh(){
+  const normal=$('#refresh'),mini=$('#mini-refresh');
+  normal.disabled=mini.disabled=true;
+  normal.textContent='Requested / 更新受付';
+  setTimeout(()=>{
+    normal.disabled=mini.disabled=false;
+    normal.textContent='Refresh / 更新';
+  },1200);
+  window.codexUsage.refresh();
+}
+$('#refresh').addEventListener('click',requestRefresh);
 $('#manual')?.addEventListener('click',()=>window.codexUsage.openManual());
 $('#pin').addEventListener('click',()=>window.codexUsage.pin());
 $('#minimize')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.minimize();});
@@ -29,7 +42,7 @@ $('#hide').addEventListener('click',()=>{closeAppMenu();window.codexUsage.hide()
 $('#mini-toggle').addEventListener('click',()=>{closeAppMenu();window.codexUsage.toggleMiniMode();});
 $('#mini-expand').addEventListener('click',()=>window.codexUsage.toggleMiniMode());
 $('#mini-pin').addEventListener('click',()=>window.codexUsage.pin());
-$('#mini-refresh').addEventListener('click',()=>window.codexUsage.refresh());
+$('#mini-refresh').addEventListener('click',requestRefresh);
 
 function closeAppMenu(){
   const pop=$('#app-menu-popover'),btn=$('#app-menu');
@@ -183,7 +196,7 @@ function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=
     container.append(buildClaudeGuide(data));
     return;
   }
-  if(data?.status==='unavailable'){
+  if(['unavailable','missing','signed-out','unknown'].includes(data?.status)){
     container.append(element('p','notice-box',data.message||unavailable));
     return;
   }
@@ -198,7 +211,7 @@ function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=
     else for(const value of windows)grid.append(quotaCard(value,pending));
     grid.classList.toggle('single',windows.length<2);
     section.append(grid);
-    if(data&&windows.length<2){
+    if(data&&windows.length<2&&fallbackBucket.id!=='grok'){
       section.append(element('p','availability','Other usage windows are unavailable. / その他の利用枠の情報は提供されていません。'));
     }
     container.append(section);
@@ -252,7 +265,12 @@ function buildCollapsedSummary(slice){
 }
 
 function formatSliceStatus(id,slice){
-  if(slice.refreshing)return 'Checking… / 確認中…';
+  if(slice.refreshing){
+    const age=Math.max(0,Math.floor((Date.now()-(state.startedAt?.[id]||Date.now()))/1000));
+    const previous=slice.data?.updatedAt&&slice.data?.buckets?.length?' · 前回 '+updateTime.format(new Date(slice.data.updatedAt)):'';
+    return (age<5?'Checking / 確認中':'取得中 '+age+'秒')+previous;
+  }
+  if(id==='grok'&&slice.data?.status!=='ok')return ({'signed-out':'Sign in / 未ログイン',missing:'Not installed / 未導入'})[slice.data?.status]||'Unavailable / 取得不可';
   if(slice.data?.status==='unavailable')return 'Not subscribed / 未契約';
   if(slice.data?.status==='setup_required')return 'Setup required / 要連携設定';
   if(slice.data?.status==='setup_custom')return 'Custom statusLine / 既存設定保護';
@@ -336,9 +354,9 @@ function renderProviderSection(id,index,total){
   const errEl=element('p','error');
   errEl.id=id==='codex'?'error':`${id}-error`;
   errEl.setAttribute('role','status');
-  errEl.hidden=!slice.error;
+  errEl.hidden=!slice.error||slice.refreshing;
   if(slice.error){
-    const nextStep=slice.data
+    const nextStep=id==='grok'?'':slice.data
       ?'Showing the last values. / 前回取得した値を表示しています。'
       :id==='claude'
         ?'Check Claude Code statusLine settings or click Refresh. / Claude Code の statusLine 設定を確認するか「更新」をお試しください。'
@@ -431,7 +449,9 @@ function renderProviderSection(id,index,total){
     }
   }else{
     const loginState=state.ui?.login?.[id];
-    const needsSignIn=Boolean(slice.error||slice.data?.status==='unavailable'||loginState?.active);
+    const needsSignIn=id==='grok'
+      ?Boolean(loginState?.active||slice.data?.status==='signed-out')
+      :Boolean(loginState?.active||(!slice.refreshing&&(slice.data?.status==='unavailable'||(slice.error&&state.signInNeeded?.[id]))));
     if(needsSignIn){
       const actionRow=element('div','provider-actions');
       if(loginState?.active){
@@ -600,24 +620,21 @@ function render(){
     maxBtn.title=isMax?'Restore down / 元に戻す':'Maximize / 最大化';
     maxBtn.setAttribute('aria-label',maxBtn.title);
   }
-  const busy=Boolean(state.refreshing||state.antigravity?.refreshing||state.muse?.refreshing||state.claude?.refreshing);
-  $('#refresh').disabled=busy;
-  $('#mini-refresh').disabled=busy;
-  $('#refresh').textContent=busy?'Refreshing… / 更新中…':'Refresh / 更新';
+  if(state.version)$('#app-version').textContent='v'+state.version;
   renderStatus();
   scheduleFitHeight();
 }
 
 function renderStatus(){
   const status=$('#status');
-  if(state.refreshing){status.textContent='Checking usage… / 残量を確認しています…';}
-  else if(!state.data){status.textContent='No data yet / まだ取得できていません';}
-  else{
-    const date=new Date(state.data.updatedAt);
-    const stale=state.error||Date.now()-date.getTime()>600000;
-    status.textContent=`${stale?'Last values / 前回の値':'Updated / 取得済み'} · ${updateTime.format(date)}`;
-  }
-  for(const id of ['codex','antigravity','muse','claude']){
+  const pending=DEFAULT_ORDER.filter(id=>providerSlice(id).refreshing);
+  const failed=DEFAULT_ORDER.filter(id=>providerSlice(id).error||providerSlice(id).data?.status==='unknown');
+  const names=ids=>ids.map(id=>PROVIDER_META[id].badge).join('・');
+  const latest=Math.max(0,...DEFAULT_ORDER.map(id=>Date.parse(providerSlice(id).data?.updatedAt)||0));
+  status.textContent=pending.length?'取得中 · '+names(pending)
+    :failed.length?'取得できませんでした · '+names(failed)
+    :latest?'Last update / 最終取得 · '+updateTime.format(new Date(latest)):'No data yet / まだ取得できていません';
+  for(const id of ['codex','antigravity','muse','claude','grok']){
     const el=document.querySelector(`[data-provider-status="${id}"]`);
     if(el)el.textContent=formatSliceStatus(id,providerSlice(id));
   }

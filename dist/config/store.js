@@ -1,6 +1,6 @@
 import Store from 'electron-store';
 
-export const PROVIDER_IDS = Object.freeze(['codex', 'antigravity', 'muse', 'claude']);
+export const PROVIDER_IDS = Object.freeze(['codex', 'antigravity', 'muse', 'claude', 'grok']);
 
 export function normalizeProviderOrder(value) {
     const list = Array.isArray(value) ? value.filter(id => PROVIDER_IDS.includes(id)) : [];
@@ -47,13 +47,15 @@ const defaults = {
             codex: false,
             antigravity: false,
             muse: false,
-            claude: false
+            claude: false,
+            grok: false
         },
         collapsedTouched: {
             codex: false,
             antigravity: false,
             muse: false,
-            claude: false
+            claude: false,
+            grok: false
         },
         bounds: {
             width: 500,

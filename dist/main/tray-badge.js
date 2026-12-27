@@ -23,6 +23,7 @@ const PROVIDER_COLORS_RGB = {
   codex: [30, 102, 176],
   antigravity: [27, 127, 58],
   muse: [109, 66, 199],
+  grok: [38, 98, 115],
   claude: [184, 93, 25]
 };
 
@@ -47,12 +48,13 @@ export function extractProviderPercents(providerState) {
 }
 
 export function pickTraySummary(state) {
-  const order = Array.isArray(state?.ui?.providerOrder) ? state.ui.providerOrder : ['codex', 'antigravity', 'muse', 'claude'];
+  const order = Array.isArray(state?.ui?.providerOrder) ? state.ui.providerOrder : ['codex', 'antigravity', 'muse', 'claude', 'grok'];
   const collapsed = state?.ui?.collapsed || {};
   const map = {
     codex: { short: 'C', label: 'Codex', state: { data: state?.data, error: state?.error, refreshing: state?.refreshing } },
     antigravity: { short: 'AG', label: 'Antigravity', state: state?.antigravity },
     muse: { short: 'M', label: 'Muse', state: state?.muse },
+    grok: { short: 'G', label: 'Grok Build', state: state?.grok },
     claude: { short: 'Cl', label: 'Claude', state: state?.claude }
   };
 

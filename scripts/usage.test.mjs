@@ -750,3 +750,64 @@ test('Real Antigravity auth fingerprint returns hashed status without leaking em
   if (res.signedIn) assert.match(res.fingerprint, /^[a-f0-9]{64}$/);
   else assert.equal(res.fingerprint, 'signed_out');
 });
+
+import {normalizeGrokUsage,readGrokUsage} from '../dist/monitor/grok-usage.js';
+test('Grok plan only, percentages and explicit missing states',async()=>{
+  for(const used of [0,42.5,100]){
+    const data=normalizeGrokUsage({status:'ok',usedPercent:used,period:'weekly',resetsAt:'2027-01-01T00:00:00Z'});
+    assert.equal(data.buckets[0].primary.resetsAt,1798761600);
+    assert.equal(data.buckets[0].primary.remainingPercent,100-used);
+  }
+  for(const usedPercent of [-1,101,NaN,'42',null,undefined])
+    assert.equal(normalizeGrokUsage({status:'ok',usedPercent}).buckets.length,0);
+  assert.equal(normalizeGrokUsage({status:'error',usedPercent:0}).status,'unknown');
+  const run=async()=>{throw {stderr:'Error: Not signed in. PRIVATE'}};
+  const state=await readGrokUsage({run});
+  assert.equal(state.status,'signed-out');
+  assert.equal(JSON.stringify(state).includes('PRIVATE'),false);
+});
+
+test('Grok OAuth launches the one official executable directly without a console and refreshes on exit',async()=>{
+  const {createLoginManager,resolveLoginCommand}=await import('../dist/main/provider-login.js');
+  const {EventEmitter}=await import('node:events');
+  const spec=await resolveLoginCommand('grok');
+  assert.deepEqual(spec.args,['login','--oauth']);
+  assert.ok(spec.command.endsWith('grok.exe')||spec.command.endsWith('/grok'));
+  const child=new EventEmitter();child.stdout=new EventEmitter();child.kill=()=>{};
+  let completed, state;
+  const mgr=createLoginManager({spawnProcess:(command,args,opts)=>{
+    assert.equal(command,spec.command);assert.deepEqual(args,spec.args);
+    assert.equal(opts.windowsHide,true);assert.ok(!opts.shell);return child;
+  },openExternal:()=>assert.fail('no second browser'),onComplete:(id,ok)=>{completed={id,ok}},onStateChange:(id,s)=>{state=s}});
+  await mgr.start('grok');
+  child.stdout.emit('data','code: ABCD-1234');
+  assert.equal(state.code,null);assert.equal(state.active,true);
+  child.emit('exit',0);assert.equal(state,null);assert.deepEqual(completed,{id:'grok',ok:true});
+  await mgr.start('grok');mgr.cancel('grok');assert.equal(state,null);
+});
+
+test('A slow Grok daemon can log startup warnings before successful signed-in plan usage',async()=>{
+  const run=async(exe,args,options)=>{
+    assert.ok(options.timeout>=60000);
+    assert.equal(options.windowsHide,true);
+    assert.deepEqual(args,['usage','--json']);
+    return {stderr:'grok: still waiting for background service',stdout:JSON.stringify({status:'ok',plan:'Plus',period:'weekly',usedPercent:0,resetsAt:'2027-01-03T20:56:21Z'})};
+  };
+  const data=await readGrokUsage({run});
+  assert.equal(data.buckets[0].primary.remainingPercent,100);
+  const slow=await readGrokUsage({run:async()=>{throw {killed:true,stderr:'waiting'}}});
+  assert.equal(slow.status,'unknown');
+  assert.ok(!slow.message.includes('ログイン'));
+});
+
+test('Grok read always returns even if a child pipe never closes; the next read succeeds',async()=>{
+  let childSignal;
+  const first=await readGrokUsage({timeoutMs:35,run:(_,__,options)=>{
+    childSignal=options.signal;
+    return new Promise(()=>{});
+  }});
+  assert.equal(childSignal.aborted,true);
+  assert.equal(first.status,'unknown');
+  const next=await readGrokUsage({run:async()=>({stdout:'{"status":"ok","usedPercent":16}'})});
+  assert.equal(next.buckets[0].primary.remainingPercent,84);
+});
