@@ -5,7 +5,7 @@ import {USAGE_APP_TITLE} from '../monitor/account-usage.js';
 
 const directory=path.dirname(fileURLToPath(import.meta.url));
 export const FULL_BOUNDS={width:500,height:760,minWidth:420,minHeight:220};
-export const MINI_BOUNDS={width:620,height:72,minWidth:340,minHeight:66};
+export const MINI_BOUNDS={width:830,height:94,minWidth:340,minHeight:94};
 
 function workAreaFor(win){
   if(win&&!win.isDestroyed()){
@@ -31,7 +31,7 @@ export function fitFullWindowHeight(win,contentHeight){
 
 export function miniWidthForCount(visibleCount){
   const count=Math.max(1,Math.min(5,Number.isFinite(visibleCount)?Math.round(visibleCount):4));
-  return [330,430,525,620,715][count-1];
+  return [370,485,600,715,830][count-1];
 }
 
 export function applyWindowMode(win,miniMode,preferredFullHeight,visibleCount=4){

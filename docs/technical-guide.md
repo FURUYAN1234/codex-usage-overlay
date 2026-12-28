@@ -1,4 +1,4 @@
-# AI Usage v1.6.0 · Technical guide / 技術解説
+# AI Usage v1.6.1 · Technical guide / 技術解説
 
 ## What “remaining” measures / 残り枠の定義
 
@@ -7,6 +7,10 @@ Each quota is relative to its own service and time window. Comparing two percent
 ![Data sources / 取得元と更新間隔](assets/guide-architecture.png)
 
 Grok CLI supplies the amount used. For a finite value from 0 to 100, the adapter subtracts that value from 100. Missing values stay unknown. Reset timestamps are converted to local time. / Grok CLIの使用率が0〜100の有限値なら、100から引いて残り枠に換算します。欠損値は不明のまま扱い、リセット予定は現地時間に変換します。
+
+## Mini mode / 小型表示
+
+The compact bar uses the same window labels, remaining percentages and number formatting as the full view. The ring tracks the lowest percentage within each service. / 小型表示も通常画面と同じ利用枠を参照し、残量を小数第1位まで表示します。5hは5時間枠、週間は週間枠です。リングはそのサービス内で残りが最も少ない枠を示します。
 
 ## Concurrent updates / 更新処理
 

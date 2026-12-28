@@ -634,8 +634,16 @@ test('Tray badge renders valid 32x32 bitmap and respects provider order and coll
   });
   assert.equal(summary.primaryProvider, 'antigravity');
   assert.equal(summary.primaryPercent, 85.4);
-  assert.match(summary.tooltip, /Antigravity 85%\/96%/);
-  assert.match(summary.windowTitle, /AG:85%/);
+  assert.ok(summary.tooltip.includes('Antigravity 85.4%/96.1%'));
+  assert.equal(summary.windowTitle, 'AI Usage | Antigravity: 85.4%/96.1%');
+});
+
+test('Minimized title includes every group, zero and a weekly-only fractional allowance', () => {
+  const summary = trayApi.pickTraySummary({
+    antigravity: { data: { buckets: [{ primary: { remainingPercent: 100 } }, { secondary: { remainingPercent: 0 } }] } },
+    grok: { data: { buckets: [{ primary: { remainingPercent: 99.9 } }] } }
+  });
+  assert.equal(summary.windowTitle, 'AI Usage | Antigravity: 100%/0% · Grok Build: 99.9%');
 });
 
 test('Windowless login extracts official device URL/code, rejects untrusted hosts, and auto-opens browser', async () => {

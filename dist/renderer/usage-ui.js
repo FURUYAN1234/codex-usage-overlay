@@ -1,10 +1,10 @@
 const DEFAULT_ORDER=['codex','antigravity','muse','claude','grok'];
 const PROVIDER_META={
-  codex:{badge:'Codex',short:'C',fallbackTitle:'Codex'},
-  antigravity:{badge:'Antigravity',short:'AG',fallbackTitle:'Antigravity'},
-  muse:{badge:'Muse',short:'M',fallbackTitle:'Muse'},
-  grok:{badge:'Grok Build',short:'G',fallbackTitle:'Grok Build'},
-  claude:{badge:'Claude',short:'Cl',fallbackTitle:'Claude'}
+  codex:{badge:'Codex',name:'Codex',fallbackTitle:'Codex'},
+  antigravity:{badge:'Antigravity',name:'Antigravity',fallbackTitle:'Antigravity'},
+  muse:{badge:'Muse',name:'Muse Code',fallbackTitle:'Muse'},
+  grok:{badge:'Grok Build',name:'Grok Build',fallbackTitle:'Grok Build'},
+  claude:{badge:'Claude',name:'Claude Code',fallbackTitle:'Claude'}
 };
 
 let state={
@@ -192,6 +192,10 @@ function buildClaudeGuide(data){
   return box;
 }
 
+function bucketWindows(bucket){
+  return [bucket.primary,bucket.secondary].filter(Boolean);
+}
+
 function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=false){
   container.replaceChildren();
   if(['setup_required','setup_custom','waiting'].includes(data?.status)){
@@ -208,7 +212,7 @@ function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=
     const section=element('section','bucket');
     if(alwaysShowTitle||items.length>1)section.append(element('h2','bucket-title',bucket.title));
     const grid=element('div','quota-grid');
-    const windows=[bucket.primary,bucket.secondary].filter(Boolean);
+    const windows=bucketWindows(bucket);
     if(windows.length===0)grid.append(quotaCard(null,pending));
     else for(const value of windows)grid.append(quotaCard(value,pending));
     grid.classList.toggle('single',windows.length<2);
@@ -218,6 +222,11 @@ function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=
     }
     container.append(section);
   }
+}
+
+function formatBalance(balance){
+  const [whole,fraction]=balance.split('.');
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction?'.'+fraction.slice(0,2):'');
 }
 
 function buildCreditCard(slice){
@@ -233,10 +242,9 @@ function buildCreditCard(slice){
   const credit=slice.data?.credits;
   value.classList.toggle('unknown',credit?.kind!=='balance');
   if(credit?.kind==='balance'){
-    const [whole,fraction]=credit.balance.split('.');
-    value.textContent=whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction?'.'+fraction.slice(0,2):'');
+    value.textContent=formatBalance(credit.balance);
     value.title=credit.balance;
-    note.textContent=fraction?.length>2?'Hover for the full balance. / 数値にマウスを重ねると全桁を表示します。':'Credits / クレジット';
+    note.textContent=credit.balance.split('.')[1]?.length>2?'Hover for the full balance. / 数値にマウスを重ねると全桁を表示します。':'Credits / クレジット';
   }else if(credit?.kind==='unlimited'){
     value.textContent='Unlimited / 上限なし';
     note.textContent='Codex reports unlimited credits. / Codexから上限なしの情報が返されています。';
@@ -489,7 +497,7 @@ function renderProviderSection(id,index,total){
   return section;
 }
 
-function buildMiniRing(shortLabel,pct){
+function buildMiniRing(pct){
   const svgNs='http://www.w3.org/2000/svg';
   const wrap=element('div','mini-ring-wrap');
   const svg=document.createElementNS(svgNs,'svg');
@@ -516,59 +524,69 @@ function buildMiniRing(shortLabel,pct){
   arc.setAttribute('stroke-dashoffset',(c*(1-clamped/100)).toFixed(2));
 
   svg.append(bg,arc);
-  wrap.append(svg,element('span','mini-ring-badge',shortLabel));
+  wrap.append(svg);
   return wrap;
+}
+
+function miniPeriod(label){
+  const period=label.split(' / ').at(-1);
+  return period.replace(/枠$/,'').replace(/^(\d+)時間$/,'$1h');
 }
 
 function renderMiniBar(order){
   const mini=Boolean(state.ui?.miniMode);
   document.body.classList.toggle('mini-mode',mini);
-  const bar=$('#mini-bar');
-  bar.hidden=!mini;
+  $('#mini-bar').hidden=!mini;
+  if(!mini)return;
   const chips=$('#mini-chips');
+  const scroll=chips.scrollLeft;
   chips.replaceChildren();
-  const collapsed=state.ui?.collapsed||{};
-  const activeIds=order.filter(id=>!collapsed[id]);
-  const displayIds=activeIds.length>0?activeIds:order;
-
-  for(const id of displayIds){
-    const meta=PROVIDER_META[id];
+  const active=order.filter(id=>!state.ui?.collapsed?.[id]);
+  for(const id of active.length?active:order){
     const slice=providerSlice(id);
-    const first=slice.data?.buckets?.[0];
-    const primaryPct=typeof first?.primary?.remainingPercent==='number'?first.primary.remainingPercent:null;
-    const secondaryPct=typeof first?.secondary?.remainingPercent==='number'?first.secondary.remainingPercent:null;
-    const pct=primaryPct!==null?primaryPct:secondaryPct;
-
-    const tile=element('div','mini-gauge');
+    const name=PROVIDER_META[id].name;
+    const buckets=slice.data?.buckets||[];
+    const values=buckets.flatMap(bucketWindows);
+    const lowest=values.length?Math.min(...values.map(v=>v.remainingPercent)):null;
+    const tile=element('button','mini-gauge');
+    tile.type='button';
     tile.dataset.provider=id;
-    tile.dataset.level=pct!==null?levelOf(pct):'unknown';
-    const detailParts=[];
-    if(primaryPct!==null)detailParts.push(`${first.primary.label}: ${numbers.format(primaryPct)}%`);
-    if(secondaryPct!==null)detailParts.push(`${first.secondary.label}: ${numbers.format(secondaryPct)}%`);
-    tile.title=detailParts.length?`${meta.badge}\n${detailParts.join('\n')}`:`${meta.badge}: ${unavailable}`;
-
-    const info=element('div','mini-gauge-info');
-    info.append(element('span','mini-gauge-pct',pct!==null?`${Math.round(pct)}%`:slice.refreshing?'…':'--'));
-
-    const bars=element('div','mini-bars');
-    const bar1=element('div','mini-bar-track');
-    const fill1=element('div','mini-bar-fill');
-    fill1.style.width=pct!==null?`${Math.max(0,Math.min(100,pct))}%`:'0%';
-    bar1.append(fill1);
-    bars.append(bar1);
-    if(primaryPct!==null&&secondaryPct!==null){
-      const bar2=element('div','mini-bar-track');
-      const fill2=element('div','mini-bar-fill secondary');
-      fill2.style.width=`${Math.max(0,Math.min(100,secondaryPct))}%`;
-      bar2.append(fill2);
-      bars.append(bar2);
+    tile.dataset.level=levelOf(lowest);
+    const heading=element('span','mini-heading');
+    heading.append(buildMiniRing(lowest),element('span','mini-name',name));
+    tile.append(heading);
+    const detail=[name,formatSliceStatus(id,slice)];
+    for(const bucket of buckets){
+      const group=element('span','mini-group');
+      if(buckets.length>1||id==='antigravity'){
+        const title=bucket.title.replace(/ models$/i,'').replace('Claude and GPT','Claude+GPT');
+        group.append(element('span','mini-model',title));
+        detail.push(bucket.title);
+      }
+      for(const value of bucketWindows(bucket)){
+        const row=element('span','mini-row');
+        const pct=numbers.format(value.remainingPercent)+'%';
+        row.dataset.level=levelOf(value.remainingPercent);
+        row.append(element('span',null,miniPeriod(value.label)),element('strong','mini-value',pct));
+        group.append(row);
+        detail.push(value.label+': '+pct);
+      }
+      tile.append(group);
     }
-    info.append(bars);
-
-    tile.append(buildMiniRing(meta.short,pct),info);
+    if(!values.length)tile.append(element('span','mini-empty',slice.refreshing?'確認中…':'取得不可'));
+    const credit=slice.data?.credits;
+    if(id==='codex'&&['balance','unlimited'].includes(credit?.kind)){
+      const balance=credit.kind==='balance'?formatBalance(credit.balance):'上限なし';
+      const row=element('span','mini-row mini-credit');
+      row.append(element('span',null,'残高'),element('strong',null,balance));
+      tile.append(row);
+      detail.push('クレジット残高: '+(credit.balance??balance));
+    }
+    tile.title=detail.join('\n');
     tile.addEventListener('click',()=>window.codexUsage.toggleMiniMode());
     chips.append(tile);
   }
+  chips.scrollLeft=scroll;
   const miniPin=$('#mini-pin');
   miniPin.setAttribute('aria-pressed',String(state.pinned));
   miniPin.textContent=state.pinned?'最前面 ON':'最前面 OFF';

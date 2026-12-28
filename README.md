@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.6.0
+# AI Usage / 残量（旧：Codex Usage）v1.6.1
 
 ![Five supported AI tools, illustrative weekly quotas / 主要５AIの週間枠の表示例](docs/assets/thumbnail.png)
 
@@ -38,7 +38,11 @@ A small Windows overlay for Codex, Antigravity, Muse Code, Claude Code, and Grok
 
 ![Five AI cards with sample values / 主要５AIの表示例。数値はサンプルです](docs/assets/app-screen.png)
 
-![Graphical dark HUD mini mode with ring gauges / 円形リングゲージ付きの小型HUDモード（サンプル値）](docs/assets/mini-screen.png)
+小型では、5h（5時間）と週間の残量を通常画面と同じ精度で表示します。Antigravityはモデルグループ別、Codexはクレジット残高も表示します。リングは各サービスで最も残りが少ない枠を示します。名前にマウスを重ねると取得状況を確認できます。
+
+Mini mode shows each available window with the same precision as the full view. Each ring shows the lowest remaining percentage for that service. Hover for details.
+
+![AI Usage mini mode with all five providers / 主要5AIの小型表示（サンプル値）](docs/assets/mini-screen.png)
 
 Codex and Grok Build refresh every 5 minutes, Muse Code every 10 minutes, and Antigravity every 15 minutes in parallel, while Claude updates locally in real time via Claude Code's official `statusLine` (`rate_limits`) without reading credentials or calling Anthropic APIs. Use **Refresh / 更新** to fetch immediately, **↑ / ↓** to reorder providers, **▾ / ▸** to collapse unused services, **小型** to switch to the compact ring-gauge HUD bar, **最前面 ON / OFF** to toggle always-on-top (vivid blue when ON), and **設定** for re-sign in or Claude integration settings. Standard Windows controls (`─` minimize to taskbar, `□`/`❐` maximize/restore, `×` hide to tray) are on the top-right. To exit, open **設定** → **Quit / アプリを終了** or right-click the tray icon and select **Quit / 終了**. / CodexとGrok Buildは5分ごと、Muse Codeは10分ごと、Antigravityは15分ごとに並列・独立して自動更新し、ClaudeはClaude Code公式の`statusLine`（`rate_limits`）から認証情報不使用・API通信なしのローカル連動でリアルタイム反映します。「更新」で今すぐ再取得、`↑ / ↓` で表示順の変更、`▾ / ▸` で未加入サービスの折りたたみ、`小型` でリングゲージ付きの小型HUDバーへの切替、`最前面 ON / OFF` で常に手前表示の切替（ON時は青色ハイライト）、`設定` から再ログインやClaude連携設定が行えます。右上の `─`（タスクバーへ最小化）・`□`/`❐`（最大化／元に戻す）はWindows標準仕様に準拠し、`×` でトレイに収納してもトレイアイコンやタイトルに残り％が表示されます。終了するときは「設定」またはトレイ右クリックから「終了」を選びます。
 
@@ -87,7 +91,7 @@ Anthropic 公式の認証規定に準拠するため、AI Usage は Claude の�
 | Control / 操作・ボタン | Action / 動作 | Notes / 使いどころ |
 | --- | --- | --- |
 | **マニュアル** (top bar or tray / 上部・トレイ) | Open the 6-page guide / 6ページの操作ガイドを開く | Bundled PDF, with GitHub fallback / 同梱PDFを優先し、見つからない場合はGitHubを開く |
-| **小型** / **⤢ 展開** | Switch to graphical dark HUD bar (~72 px tall) / 円形リングゲージ付きのダークHUD小型バーと通常画面を切替 | Collapsed providers are hidden automatically and bar width shrinks to fit / 折りたたみ中のサービスは自動で省略・幅最適化 |
+| **小型** / **⤢ 展開** | Show each named service and its limits / サービス名と利用枠別の残量を表示（高さ約94px） | Collapsed providers are hidden automatically and bar width shrinks to fit / 折りたたみ中のサービスは自動で省略・幅最適化 |
 | **最前面 ON / OFF** | Toggle always-on-top / 常に最前面表示を切替 | Vivid blue (`最前面 ON`) when active, muted gray (`最前面 OFF`) when off; persisted across restarts / ON時は青色ハイライトで一目で判別でき、次回起動時も維持 |
 | **設定** (top bar or tray) | Re-sign in, Claude `statusLine` toggle & Quit / 設定メニュー（再ログイン・アカウント切替・Claude連携・終了） | Re-sign in for Codex / Antigravity / Muse Code anytime (Claude sign-in is handled inside Claude Code CLI) / 画面右上の **設定**（またはトレイ右クリック）からいつでも再ログイン・Claude連携解除・終了が可能 |
 | **▾ / ▸** (left of service badge) | Collapse / expand a service / 任意サービスの折りたたみ・展開 | Persisted across restarts; collapsed rows still show compact `%` chips / 設定保存・折りたたみ中も％チップ表示 |
@@ -152,13 +156,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.6.0-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.6.1-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.6.1 (2026-12-28)** — Show names and all usage windows in mini mode, preserving fractional percentages. / 小型表示でサービス名と各枠の残量を表示し、99.9%が100%になる丸めを修正。
 - **v1.6.0 (2026-12-28)** — Stable release checks at startup, optional automatic installation and rollback for portable Windows packages. / 起動時の新版確認、選択式の自動適用、起動失敗時の復元処理を追加しました。
 - **v1.5.5 (2026-12-28)** — Distinguishes missing first-use data from expired sign-in, handles delayed helpers and tries to restore the window after a renderer failure. / Muse Codeの初回反映待ちと認証切れを区別し、取得処理の遅延時の案内と画面の復帰処理を改善しました。
 - **v1.5.4 (2026-12-28)** — Grok Build now shows service startup delays and retries each failed refresh once on temporary errors. / Grok Buildのサービス起動待ちを表示し、手動・自動更新のたびに一時エラーを1回再試行します。

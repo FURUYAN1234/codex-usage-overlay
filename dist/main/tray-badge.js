@@ -40,22 +40,21 @@ export function extractPrimaryPercent(providerState) {
 export function extractProviderPercents(providerState) {
   const buckets = providerState?.data?.buckets;
   if (!Array.isArray(buckets) || buckets.length === 0) return [];
-  const first = buckets[0];
-  const values = [];
-  if (typeof first?.primary?.remainingPercent === 'number') values.push(first.primary.remainingPercent);
-  if (typeof first?.secondary?.remainingPercent === 'number') values.push(first.secondary.remainingPercent);
-  return values;
+  return buckets.flatMap(bucket => [bucket.primary, bucket.secondary])
+    .map(value => value?.remainingPercent).filter(Number.isFinite);
 }
+
+const numbers = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 1 });
 
 export function pickTraySummary(state) {
   const order = Array.isArray(state?.ui?.providerOrder) ? state.ui.providerOrder : ['codex', 'antigravity', 'muse', 'claude', 'grok'];
   const collapsed = state?.ui?.collapsed || {};
   const map = {
-    codex: { short: 'C', label: 'Codex', state: { data: state?.data, error: state?.error, refreshing: state?.refreshing } },
-    antigravity: { short: 'AG', label: 'Antigravity', state: state?.antigravity },
-    muse: { short: 'M', label: 'Muse', state: state?.muse },
-    grok: { short: 'G', label: 'Grok Build', state: state?.grok },
-    claude: { short: 'Cl', label: 'Claude', state: state?.claude }
+    codex: { label: 'Codex', state: { data: state?.data, error: state?.error, refreshing: state?.refreshing } },
+    antigravity: { label: 'Antigravity', state: state?.antigravity },
+    muse: { label: 'Muse', state: state?.muse },
+    grok: { label: 'Grok Build', state: state?.grok },
+    claude: { label: 'Claude', state: state?.claude }
   };
 
   let primaryProvider = null;
@@ -77,9 +76,9 @@ export function pickTraySummary(state) {
     if (!item) continue;
     const pcts = extractProviderPercents(item.state);
     if (pcts.length > 0) {
-      const formatted = pcts.map(v => `${Math.round(v)}%`).join('/');
+      const formatted = pcts.map(v => `${numbers.format(v)}%`).join('/');
       tooltipParts.push(`${item.label} ${formatted}`);
-      if (!collapsed[id]) titleParts.push(`${item.short}:${Math.round(pcts[0])}%`);
+      if (!collapsed[id]) titleParts.push(`${item.label}: ${formatted}`);
     } else if (['unavailable', 'setup_required', 'setup_custom', 'waiting'].includes(item.state?.data?.status)) {
       tooltipParts.push(`${item.label} --`);
     } else if (item.state?.error) {
@@ -93,7 +92,7 @@ export function pickTraySummary(state) {
     primaryProvider: primaryProvider || 'codex',
     primaryPercent,
     tooltip: tooltipParts.join(' | ') || 'AI Usage / 残量',
-    windowTitle: titleParts.length > 0 ? `${titleParts.join(' ')} | AI Usage / 残量` : 'Codex & AI Usage / 残量'
+    windowTitle: titleParts.length > 0 ? `AI Usage | ${titleParts.join(' · ')}` : 'AI Usage / 残量'
   };
 }
 

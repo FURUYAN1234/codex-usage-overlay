@@ -868,13 +868,43 @@ async function verifyOnce(){
     checks.reorderIpc=state.ui.providerOrder[0]==='antigravity'&&(await inspect()).order[0]==='antigravity';
 
     // ミニモード切替とサイズ確認
+    // Restore the fifth card so the sample uses the same width as a real five-provider window.
+    if(state.ui.collapsed.muse)toggleCollapse('muse');
+    await pause();
     await win.webContents.executeJavaScript(`document.querySelector('#mini-toggle').click()`);await pause();
     const miniBounds=win.getBounds();
     ui=await inspect();
     checks.miniMode=state.ui.miniMode===true&&ui.miniVisible&&miniBounds.height<=110&&ui.miniChips.length>=1&&!ui.overflow;
+    const miniDetails=()=>win.webContents.executeJavaScript(`(()=>{
+      const bar=document.querySelector('#mini-bar');
+      const tiles=[...bar.querySelectorAll('.mini-gauge')];
+      return {
+        brand:bar.querySelector('.mini-brand').innerText,
+        names:tiles.map(t=>t.querySelector('.mini-name').innerText),
+        values:tiles.map(t=>[...t.querySelectorAll('.mini-value')].map(v=>v.innerText)),
+        fits:[bar,...bar.querySelectorAll('.mini-chips,.mini-gauge,.mini-group,.mini-row')].every(el=>
+          el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1)
+      };
+    })()`);
     ui=await fixture({...allFive,ui:{...allFive.ui,miniMode:true}});
     checks.miniSample=ui.miniChips.length===5&&ui.miniChips[4].includes('57%')&&!ui.overflow;
+    const sample=await miniDetails();
+    checks.miniAllWindows=sample.fits&&sample.brand==='AI Usage'
+      &&sample.names.join(',')==='Codex,Antigravity,Muse Code,Claude Code,Grok Build'
+      &&JSON.stringify(sample.values)===JSON.stringify([['72%','38%'],['86%','96%','100%','100%'],['82%','65%'],['76%','59%'],['57%']])
+      &&ui.miniChips[0].includes('1,250.56')&&ui.miniChips[1].includes('Claude+GPT');
     await capture('sample-mini.png');
+    const edge=structuredClone(allFive);
+    edge.ui.miniMode=true;
+    edge.data.buckets[0].primary=null;
+    edge.grok.data.buckets[0].primary.remainingPercent=99.9;
+    edge.antigravity.data.buckets[1].secondary.remainingPercent=48.2;
+    edge.muse.data.buckets[0].primary.remainingPercent=0;
+    ui=await fixture(edge);
+    const precise=await miniDetails();
+    checks.miniPrecision=precise.fits&&ui.miniChips[0].includes('週間38%')
+      &&ui.miniChips[4].includes('週間99.9%')&&precise.values[1][3]==='48.2%'&&precise.values[2][0]==='0%';
+    await capture('sample-mini-precision.png');
     await win.webContents.executeJavaScript(`document.querySelector('#mini-expand').click()`);await pause();
     checks.miniRestore=state.ui.miniMode===false&&win.getBounds().height>=360;
 
@@ -941,7 +971,7 @@ async function verifyOnce(){
     ui,
     checks,
     successfulReads,
-    uiChecksPass:!failure&&Object.keys(checks).length===27&&Object.values(checks).every(Boolean),
+    uiChecksPass:!failure&&Object.keys(checks).length===29&&Object.values(checks).every(Boolean),
     failure
   },null,2));
   if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();
