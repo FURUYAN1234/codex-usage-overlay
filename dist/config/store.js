@@ -24,6 +24,7 @@ export function normalizeCollapsed(value) {
 }
 
 const defaults = {
+    autoInstallUpdates: true,
     logPath: 'auto',
     pricingModel: {
         inputPerMillion: 1.25,

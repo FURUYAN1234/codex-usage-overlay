@@ -1,4 +1,4 @@
-# AI Usage v1.6.1 · Technical guide / 技術解説
+# AI Usage v1.6.2 · Technical guide / 技術解説
 
 ## What “remaining” measures / 残り枠の定義
 
@@ -39,3 +39,7 @@ Use `npm run smoke` to exercise normalization, delayed processes, missing data a
 AI Usage uses the official CLI sign-in for plan usage. A developer API test measures different access and is unnecessary here. / AI Usageは公式CLIのログインを利用します。残量の確認に開発者向けAPIの登録・接続テストは不要です。
 
 [User manual / 操作マニュアル](AI_Usage_Manual_JA.pdf) · [Project / プロジェクト](https://github.com/FURUYAN1234/codex-usage-overlay)
+
+## Startup updates / 起動時の自動更新
+
+The Windows x64 package checks stable releases on startup. Version 1.6.2 defaults to Auto-install only if no preference has been saved. An explicit false value, including a rollback safeguard, takes precedence. The updater checks the asset digest and extracted files and waits for the new process to confirm startup. / Windows x64配布版は起動時に正式版を確認します。1.6.2では自動適用の設定が未保存のときにONを使います。手動でOFFにした設定と復元処理が保存したOFFは優先します。配布ファイルのハッシュと展開した内容を照合し、新しいプロセスが起動を通知するまで旧版を保持します。

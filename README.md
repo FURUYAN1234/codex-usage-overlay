@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.6.1
+# AI Usage / 残量（旧：Codex Usage）v1.6.2
 
 ![Five supported AI tools, illustrative weekly quotas / 主要５AIの週間枠の表示例](docs/assets/thumbnail.png)
 
@@ -8,7 +8,7 @@ Codex · Antigravity · Muse Code · Claude Code · **Grok Build**
 
 See the percentage remaining, the next reset and the last successful check for each service. / 残量、次のリセット予定、最後に取得できた時刻を、AIごとに確認できます。
 
-[Manual / 操作マニュアル（PDF・全6ページ）](docs/AI_Usage_Manual_JA.pdf) · [Technical guide / 技術解説](docs/technical-guide.md) · [Changelog / 更新履歴](#changelog--更新履歴)
+[Manual / 操作マニュアル（PDF・全7ページ）](docs/AI_Usage_Manual_JA.pdf) · [Technical guide / 技術解説](docs/technical-guide.md) · [Changelog / 更新履歴](#changelog--更新履歴)
 
 > **Note / お知らせ**: Renamed from **Codex Usage / Codex 残量** to **AI Usage / 残量**. The GitHub repository URL (`codex-usage-overlay`) and executable filename (`Codex Usage.exe`) remain unchanged so existing links and startup shortcuts continue to work. / 複数AI対応に伴い表示名を **AI Usage / 残量** へ変更しました（既存リンク・自動起動ショートカット保護のため、リポジトリURLと実行ファイル名 `Codex Usage.exe` はそのまま維持しています）。
 
@@ -26,13 +26,13 @@ A small Windows overlay for Codex, Antigravity, Muse Code, Claude Code, and Grok
 
 | 操作 | 動作 |
 | --- | --- |
-| 起動する | Windows x64配布版がGitHubの正式版を確認します。新版があれば「更新して再起動」か「後で」を選べます。 |
+| 起動する | Windows x64配布版がGitHubの正式版を確認します。自動適用がONなら新版を検証して再起動します。OFFなら「更新して再起動」か「後で」を選べます。 |
 | 設定 → アプリの更新を確認 | 起動後も手動で確認できます。下部の「更新」は各AIの残量を取り直すボタンです。 |
-| 設定 → アプリ更新を自動適用 | 初期設定はOFF。ONにすると次の起動時から新版を確認し、新版があれば自動でダウンロードして再起動します。いつでもOFFに戻せます。 |
+| 設定 → アプリ更新を自動適用 | v1.6.2から初期設定はON。保存済みのOFFは維持します。ONにすると次の起動時から新版を確認し、新版があれば自動でダウンロードして再起動します。いつでもOFFに戻せます。 |
 
 更新には展開先とその親フォルダーへの書き込みが必要です。追加ファイルや書き換えがある場合は更新を見送ります。設定は別の場所に保存されます。アプリのフォルダーに個人ファイルを置かないでください。接続できない場合は現在の版を使用できます。入れ替え後に起動を確認できなければ旧版への復元を試みます。
 
-**For v1.5.5 and earlier**, quit the old app and extract the latest Windows x64 ZIP into a new, dedicated folder once. Update your shortcuts. Starting with v1.6.0, the packaged app checks GitHub for stable releases at startup. Choose **Update** to verify and restart, or **Later** to keep working. Under **Settings**, check manually or enable **Auto-install** (off by default). The bottom Refresh button only updates usage. Keep the app folder unmodified and its parent writable. The updater attempts to restore the old version if the new window cannot start.
+**For v1.5.5 and earlier**, quit the old app and extract the latest Windows x64 ZIP into a new, dedicated folder once. Update your shortcuts. Starting with v1.6.0, the packaged app checks GitHub for stable releases at startup. Choose **Update** to verify and restart, or **Later** to keep working. Under **Settings**, check manually or enable **Auto-install** (on by default since v1.6.2, retaining an explicit off setting). The bottom Refresh button only updates usage. Keep the app folder unmodified and its parent writable. The updater attempts to restore the old version if the new window cannot start.
 
 ## Screenshots / 画面
 
@@ -156,13 +156,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.6.1-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.6.2-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.6.2 (2026-12-28)** — Enable automatic installation at startup when no preference is saved. / 設定が未保存の場合は起動時の自動適用を有効にしました。
 - **v1.6.1 (2026-12-28)** — Show names and all usage windows in mini mode, preserving fractional percentages. / 小型表示でサービス名と各枠の残量を表示し、99.9%が100%になる丸めを修正。
 - **v1.6.0 (2026-12-28)** — Stable release checks at startup, optional automatic installation and rollback for portable Windows packages. / 起動時の新版確認、選択式の自動適用、起動失敗時の復元処理を追加しました。
 - **v1.5.5 (2026-12-28)** — Distinguishes missing first-use data from expired sign-in, handles delayed helpers and tries to restore the window after a renderer failure. / Muse Codeの初回反映待ちと認証切れを区別し、取得処理の遅延時の案内と画面の復帰処理を改善しました。
