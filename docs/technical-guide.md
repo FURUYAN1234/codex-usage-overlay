@@ -1,4 +1,4 @@
-# AI Usage v1.6.2 · Technical guide / 技術解説
+# AI Usage v1.6.3 · Technical guide / 技術解説
 
 ## What “remaining” measures / 残り枠の定義
 
@@ -21,6 +21,8 @@ A failed read preserves available prior readings with their original times. A Gr
 ## Muse Code and window recovery / Muse Codeと画面の復帰
 
 When the CLI reports server_sent_no_usage, the card shows Awaiting usage and retries once after 20 seconds. A timed-out WSL probe is distinct from a missing command. / 初回の利用枠が返らない場合は「反映待ち」と表示し、20秒後に一度だけ再試行します。WSLの応答遅延とCLI未導入を区別します。
+
+Recover usage is available only for server_sent_no_usage. It checks usage before and after confirmation, allows one model turn and never retries the prompt. / 「残量を復旧」は反映待ち専用です。確認の前後に残量を照会し、必要なときだけ契約枠を使います。Windowsのmuse.exeとWSL Ubuntuに対応します。APIキーの優先指定がある環境では送信せず、結果が不明なときも自動再送しません。
 
 A renderer failure triggers a reload with a 30-second guard against repeated failures. The local lifecycle log omits account data and command output. / 表示プロセスが停止すると再読み込みを試み、30秒以内の連続復旧を抑制します。ローカルの起動・終了ログにはアカウントやコマンド出力を含めません。
 

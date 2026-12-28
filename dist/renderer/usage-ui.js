@@ -358,6 +358,23 @@ function renderProviderSection(id,index,total){
   bucketsEl.id=id==='codex'?'buckets':`${id}-buckets`;
   renderBuckets(bucketsEl,slice.data,slice.refreshing,{id,title:meta.fallbackTitle,primary:null,secondary:null},id==='antigravity'&&Boolean(slice.data));
   body.append(bucketsEl);
+  if(id==='muse'&&slice.data?.status==='pending'&&slice.data.reason==='server_sent_no_usage'
+      &&!slice.error&&!state.ui?.login?.muse?.active){
+    const row=element('div','provider-actions');
+    const retry=element('button','login-btn','残量を復旧 / Recover usage');
+    retry.id='recover-muse';
+    retry.type='button';
+    retry.disabled=Boolean(slice.refreshing||slice.recovering||slice.recoveryMessage);
+    retry.addEventListener('click',()=>{
+      retry.disabled=true;
+      window.codexUsage.recoverMuse();
+    });
+    const note=element('span','login-status',slice.recoveryMessage||'確認後に1回だけ利用枠を使用 / Uses quota after confirmation');
+    note.setAttribute('role','status');
+    row.append(retry,note);
+    body.append(row);
+  }
+
 
   if(id==='codex'){
     body.append(buildCreditCard(slice));

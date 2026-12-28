@@ -985,3 +985,69 @@ test('update stream must match size and digest and never overwrites an existing 
     }
   }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+import {createMuseRecovery,sendMuseProbe} from '../dist/monitor/muse-recovery.js';
+
+function recoveryFixture({confirm=true,readyAfter=3,fail=false,status='pending'}={}){
+  const events=[];
+  const current={data:{status,reason:'server_sent_no_usage'}};
+  let reads=0;
+  const controller=new AbortController();
+  const recover=createMuseRecovery({
+    signal:controller.signal,current:()=>current,
+    resolve:async()=>({command:'wsl.exe'}),
+    refresh:async()=>{events.push('read');if(++reads===readyAfter)current.data={status:'ready'};},
+    confirm:async prompt=>{events.push('confirm');assert.equal(prompt,'OKとだけ返して');return confirm;},
+    send:async()=>{events.push('send');if(fail)throw Error('private CLI output');},
+    progress:(busy,message)=>Object.assign(current,{busy,message})
+  });
+  return {events,current,recover,controller};
+}
+
+test('Muse recovery: no prompt for non-pending, cancelled, stale, aborted, or already recovered usage',async()=>{
+  for(const status of ['ready','unavailable','signed-out']){
+    const f=recoveryFixture({status});await f.recover();assert.deepEqual(f.events,[]);
+  }
+  for(const flags of [{refreshing:true},{error:'auth'},{data:{status:'pending',reason:'other'}}]){
+    const f=recoveryFixture();Object.assign(f.current,flags);await f.recover();assert.deepEqual(f.events,[]);
+  }
+  const stopped=recoveryFixture();stopped.controller.abort();await stopped.recover();assert.deepEqual(stopped.events,[]);
+  const cancelled=recoveryFixture({confirm:false});await cancelled.recover();assert.deepEqual(cancelled.events,['read','confirm']);
+  for(const readyAfter of [1,2]){
+    const f=recoveryFixture({readyAfter});await f.recover();
+    assert.deepEqual(f.events,readyAfter===1?['read']:['read','confirm','read']);
+  }
+});
+
+test('Muse recovery: clicks coalesce and uncertain outcomes cause a read only',async()=>{
+  for(const opts of [{},{readyAfter:9},{fail:true,readyAfter:9}]){
+    const f=recoveryFixture(opts);
+    await Promise.all([f.recover(),f.recover(),f.recover()]);
+    assert.deepEqual(f.events,['read','confirm','read','send','read']);
+    assert.equal(f.current.busy,false);
+    assert.doesNotMatch(f.current.message,/private/);
+    if(opts.fail)assert.match(f.current.message,/再送せず/);
+    else if(opts.readyAfter)assert.match(f.current.message,/送信済み/);
+    else assert.equal(f.current.data.status,'ready');
+  }
+});
+
+test('Muse recovery: fixed one-turn arguments, empty workspace, no shell, no unsafe launcher',async()=>{
+  const signal=new AbortController().signal;
+  const calls=[];
+  const capture=async(command,args,options)=>{calls.push({command,args,options});};
+  await sendMuseProbe({command:path.resolve('muse.exe')},signal,capture);
+  await sendMuseProbe({command:'wsl.exe',args:['-d','Ubuntu','--','/home/test/.local/bin/muse']},signal,capture);
+  assert.equal(calls.length,2);
+  for(const {args,options} of calls){
+    assert.equal(options.shell,false);
+    assert.equal(args.at(-1),'OKとだけ返して');
+    assert.equal(args[args.indexOf('--max-model-steps')+1],'1');
+    for(const opt of ['--no-session-log','--disable-shell','--disable-write','--disable-web-tools','--no-foreign-personal-context'])assert.ok(args.includes(opt));
+  }
+  assert.deepEqual(calls[1].args.slice(0,7),['-d','Ubuntu','--cd','/tmp','--exec','/bin/sh','-c']);
+  assert.match(calls[1].args[7],/META_API_KEY/);
+  await assert.rejects(sendMuseProbe({command:'wsl.exe',args:['-d','Ubuntu','--','/tmp/inject;muse']},signal,capture));
+  await assert.rejects(sendMuseProbe({command:path.resolve('muse.cmd')},signal,capture));
+  assert.equal(calls.length,2);
+});

@@ -20,6 +20,7 @@
 !/dist/monitor/antigravity-usage.js
 !/dist/monitor/grok-usage.js
 !/dist/monitor/muse-usage.js
+!/dist/monitor/muse-recovery.js
 !/dist/monitor/claude-usage.js
 !/dist/monitor/claude-statusline-helper.cjs
 !/dist/config/

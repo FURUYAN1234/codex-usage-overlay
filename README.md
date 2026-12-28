@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.6.2
+# AI Usage / 残量（旧：Codex Usage）v1.6.3
 
 ![Five supported AI tools, illustrative weekly quotas / 主要５AIの週間枠の表示例](docs/assets/thumbnail.png)
 
@@ -102,9 +102,11 @@ Anthropic 公式の認証規定に準拠するため、AI Usage は Claude の�
 
 ### First use of Muse Code / Muse Codeを初めて使うとき
 
-**反映待ち**は、ログイン済みでも利用枠がまだ届いていない状態です。加入直後なら、Muse Codeで普段の作業を一度行い、AI Usageで「更新」を押します。反映待ちの間は20秒後に一度再取得します。AI Usageからプロンプトを送ることはありません。認証が切れたときはカードからログインし、別のアカウントに切り替えるときは「設定」を使います。
+**反映待ち**の間は、20秒後に一度だけ再照会します。通常の「更新」と自動更新では利用枠を消費しません。新しい期間の初回利用前は、Muse Codeを普段どおり使ってから「更新」を押す方法もあります。
 
-**Awaiting usage** means the service has not yet returned an allowance. After your first task in Muse Code, click **Refresh**. AI Usage retries once after 20 seconds and never submits prompts for you. Sign in if authorization expires. Use **Settings** to switch accounts.
+すぐに確認したいときは、Museカードの「残量を復旧」を押します。残量を再照会し、まだ空の場合だけ確認画面が開きます。「1回送信」を選ぶと、空の作業場所から「OKとだけ返して」を送るため契約枠を使います。表示が遅れていても自動再送しません。認証切れの場合はカードのログイン操作を使います。
+
+**Awaiting usage** means Muse has not returned usage data. Automatic checks and Refresh only read usage. Recover usage checks again, then asks before sending one fixed prompt in an empty workspace. This consumes your Muse Code allowance. No prompt is sent on cancellation or if usage is already available. There is no automatic resend.
 
 ## Missing information / 取得できない情報
 
@@ -156,13 +158,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.6.2-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.6.3-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.6.3 (2026-12-29)** — Add optional Muse Code recovery for a missing usage window. / Museが反映待ちのときに、確認後に1回だけ利用して再取得する操作を追加しました。
 - **v1.6.2 (2026-12-28)** — Enable automatic installation at startup when no preference is saved. / 設定が未保存の場合は起動時の自動適用を有効にしました。
 - **v1.6.1 (2026-12-28)** — Show names and all usage windows in mini mode, preserving fractional percentages. / 小型表示でサービス名と各枠の残量を表示し、99.9%が100%になる丸めを修正。
 - **v1.6.0 (2026-12-28)** — Stable release checks at startup, optional automatic installation and rollback for portable Windows packages. / 起動時の新版確認、選択式の自動適用、起動失敗時の復元処理を追加しました。

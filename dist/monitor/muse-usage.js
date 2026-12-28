@@ -91,7 +91,7 @@ export function normalizeMuseUsage(payload, now = Date.now()) {
       return {
         status: 'pending',
         reason,
-        message: 'Waiting for usage data / 利用枠の反映待ちです。初回利用前は残量が届かないことがあります。Muse Codeを一度使ってから「更新」を押してください。',
+        message: 'Waiting for usage data / 利用枠の反映待ちです。初回利用前は残量が届かないことがあります。残量照会だけなら「更新」を押してください。',
         updatedAt: new Date(now).toISOString(),
         plan: null,
         buckets: []

@@ -17,6 +17,7 @@ import {
   readAntigravityUsage,
   resolveAntigravitySessionPaths
 } from '../monitor/antigravity-usage.js';
+import {createMuseRecovery} from '../monitor/muse-recovery.js';
 import {museErrorMessage,MuseUsageReadError,normalizeMuseUsage,readMuseUsage} from '../monitor/muse-usage.js';
 import {
   buildCustomStatusLineSnippet,
@@ -266,13 +267,35 @@ async function refreshAntigravity(){
   return inFlight.antigravity;
 }
 
-async function refreshMuse(){
+const recoverMuse=createMuseRecovery({
+  current:()=>quitting||state.ui.login?.muse?.active||state.ui.updateActivity==='installing'
+    ?{refreshing:true}:state.muse,
+  signal:controller.signal,
+  refresh:target=>refreshMuse(target),
+  progress:(recovering,recoveryMessage)=>{
+    state={...state,muse:{...state.muse,recovering,recoveryMessage}};
+    publish();
+  },
+  confirm:async prompt=>{
+    if(!win||win.isDestroyed()||verifying)return false;
+    const {response}=await dialog.showMessageBox(win,{
+      type:'question',title:'AI Usage · Muse Code',
+      message:'Muse Codeを1回使って残量を取得しますか？',
+      detail:'契約の利用枠を消費します。空の作業フォルダーで「'+prompt+'」を1回送ります。\n残量が届いた場合は送信を省きます。自動再送はしません。\n\nSend one prompt using your Muse Code allowance? No automatic resend.',
+      buttons:['キャンセル / Cancel','1回送信 / Send once'],defaultId:0,cancelId:0,noLink:true
+    });
+    return response===1;
+  }
+});
+
+async function refreshMuse(target){
   if(inFlight.muse)return inFlight.muse;
   beginRead('muse');
+  if(!state.muse.recovering)state.muse.recoveryMessage='';
   state={...state,muse:{...state.muse,refreshing:true}};publish();
   inFlight.muse=(async()=>{
     try{
-      const data=await readMuseUsage({signal:controller.signal});
+      const data=await readMuseUsage({target,signal:controller.signal});
       if(data.status==='pending'){
         retryOnce('muse',{code:'pending'},refreshMuse);
       }else{
@@ -564,7 +587,7 @@ const portable=app.isPackaged&&process.platform==='win32'&&process.arch==='x64'&
   path.basename(process.execPath)==='Codex Usage.exe'&&existsSync(path.join(installDir,'SHA256SUMS.json'));
 let updating=false;
 function updateBlocked(){
-  return quitting||state.ui.claudeUpdate?.active||Object.values(state.ui.login||{}).some(entry=>entry?.active);
+  return quitting||state.muse.recovering||state.ui.claudeUpdate?.active||Object.values(state.ui.login||{}).some(entry=>entry?.active);
 }
 function setAppAuto(enable){
   if(updating||!portable)return;
@@ -645,6 +668,7 @@ function startAppUpdates(){
 }
 
 function startProviderLogin(providerId){
+  if(providerId==='muse'&&state.muse.recovering)return;
   if(state.ui.updateActivity==='installing')return;
   if(!['codex','antigravity','muse','grok'].includes(providerId))return;
   if(win&&!win.isDestroyed()){
@@ -840,7 +864,7 @@ async function verifyOnce(){
     await capture('sample-grok-retry.png');
     const pendingMuse=normalizeMuseUsage({schemaVersion:1,allowance:null,reason:'server_sent_no_usage'});
     const museWait=await fixture({...allFive,muse:{data:pendingMuse,refreshing:false,error:null}});
-    checks.museFirstUse=museWait.text.includes('利用枠の反映待ち')&&!museWait.text.includes('Museにログイン')
+    checks.museFirstUse=museWait.text.includes('残量を復旧')&&museWait.text.includes('利用枠の反映待ち')&&!museWait.text.includes('Museにログイン')
       &&!museWait.text.includes('未契約')&&!museWait.museNumbers.length&&!museWait.overflow;
     await capture('sample-muse-wait.png');
     const museAuth=await fixture({...allFive,signInNeeded:{muse:true},muse:{data:null,refreshing:false,error:'Sign in'}});
@@ -1002,6 +1026,7 @@ else{
     tray.on('click',toggleWindowVisibility);
 
     ipcMain.on('usage:ready',event=>{if(allowed(event))publish();});
+    ipcMain.on('usage:recover-muse',event=>{if(allowed(event)&&!verifying)void recoverMuse();});
     ipcMain.on('usage:refresh',event=>{if(allowed(event)){refreshRequests++;void refreshAll();}});
     ipcMain.on('usage:pin',event=>{if(allowed(event))togglePin();});
     ipcMain.on('usage:minimize',event=>{if(allowed(event)&&win&&!win.isDestroyed())win.minimize();});
