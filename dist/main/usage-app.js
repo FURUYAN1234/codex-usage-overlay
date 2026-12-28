@@ -1,4 +1,4 @@
-import {readGrokUsage,normalizeGrokUsage} from '../monitor/grok-usage.js';
+import {readGrokUsage,normalizeGrokUsage,grokRefreshResult,GROK_TIMEOUT_MS,GROK_STARTUP_TIMEOUT_MS,GROK_RETRY_MS} from '../monitor/grok-usage.js';
 import {app,clipboard,ipcMain,Menu,nativeImage,shell,Tray,globalShortcut} from 'electron';
 import {spawn} from 'node:child_process';
 import {access,writeFile,mkdir} from 'node:fs/promises';
@@ -39,7 +39,7 @@ if(process.env.CODEX_USAGE_USER_DATA_DIR){
   app.setPath('userData',process.env.CODEX_USAGE_USER_DATA_DIR);
 }
 
-let grokRetryTimer,grokRetryCount=0,grokLoginRevision=0;
+let grokRetryTimer,grokLoginRevision=0;
 let win,tray,codexTimer,agTimer,museTimer,grokTimer,claudeWatcher,claudeWatchDebounce,claudeUpdateController;
 let agWatcher,agWatchDebounce,agAuthPollTimer,agPostLoginTimer;
 let agAuthCheckInFlight=null,lastAgAuthFingerprint=null,lastFocusCheckAt=0;
@@ -91,7 +91,6 @@ const loginManager=createLoginManager({
     if(providerId==='grok'){
       if(!quitting){
         grokLoginRevision++;
-        grokRetryCount=0;
         void Promise.resolve(inFlight.grok).then(()=>refreshGrok(true));
       }
       return;
@@ -257,32 +256,35 @@ async function refreshMuse(){
   return inFlight.muse;
 }
 
-async function refreshGrok(afterLogin=false){
+async function refreshGrok(afterLogin=false,isRetry=false){
   if(quitting||state.ui.login?.grok?.active)return;
   if(inFlight.grok)return inFlight.grok;
   beginRead('grok');
   clearTimeout(grokRetryTimer);
+  grokRetryTimer=null;
   const revision=grokLoginRevision;
-  state={...state,grok:{...state.grok,refreshing:true}};publish();
+  const previous=state.grok.data?.status==='ok'?state.grok.data:null;
+  state={...state,grok:{data:previous,refreshing:true,error:null}};publish();
   inFlight.grok=(async()=>{
     try{
       grokReadController=new AbortController();
-      const data=await readGrokUsage({signal:grokReadController.signal});
+      const data=await readGrokUsage({
+        signal:grokReadController.signal,
+        startupTimeoutMs:isRetry?GROK_TIMEOUT_MS:GROK_STARTUP_TIMEOUT_MS,
+        onProgress:stage=>{
+          if(quitting||revision!==grokLoginRevision)return;
+          state={...state,grok:{...state.grok,stage}};publish();
+        }
+      });
       if(quitting||revision!==grokLoginRevision)return;
-      const transient=data.status==='unknown'||(afterLogin&&data.status==='signed-out');
-      if(data.status==='ok'){successfulReads.grok++;grokRetryCount=0;}
-      const retry=transient&&grokRetryCount<1;
-      if(data.status==='unknown'){
-        data.message=retry?'応答が遅れています。20秒後に再試行します。':'取得できませんでした。「更新」で再試行できます。';
-      }
+      if(data.status==='ok')successfulReads.grok++;
+      const {retry,slice}=grokRefreshResult(previous,data,{afterLogin,isRetry});
       if(retry){
-        grokRetryCount++;
-        grokRetryTimer=setTimeout(()=>void refreshGrok(afterLogin),20000);
+        grokRetryTimer=setTimeout(()=>{
+          if(revision===grokLoginRevision)void refreshGrok(afterLogin,true);
+        },GROK_RETRY_MS);
       }
-      const retain=transient&&state.grok.data?.status==='ok';
-      state={...state,grok:retain
-        ?{data:state.grok.data,refreshing:false,error:retry?'応答が遅れています。20秒後に再試行します。':'取得できませんでした。「更新」で再試行できます。'}
-        :{data,refreshing:false,error:null}};
+      state={...state,grok:slice};
       autoCollapseUnsubscribed('grok',data.status==='missing');
     }finally{
       grokReadController=null;
@@ -637,7 +639,7 @@ async function verifyOnce(){
     await new Promise(resolve=>setTimeout(resolve,1600));
     const during=await inspect();
     checks.refreshResponsive=refreshRequests===1&&!during.refreshDisabled&&!during.overflow;
-    while(Object.values(inFlight).some(Boolean)&&Date.now()-pressedAt<70000)await pause();
+    while(Object.values(inFlight).some(Boolean)&&Date.now()-pressedAt<GROK_STARTUP_TIMEOUT_MS+5000)await pause();
     await pause();
     ui=await inspect();
     checks.liveManualRefresh=['codex','antigravity','grok'].every(id=>successfulReads[id]>before[id])
@@ -682,6 +684,14 @@ async function verifyOnce(){
       ui:{providerOrder:[...PROVIDER_IDS],collapsed:{codex:false,antigravity:false,muse:false,claude:false,grok:false},miniMode:false}
     };
     ui=await fixture(allFive);
+    const startingUi=await fixture({...allFive,grok:{...allFive.grok,refreshing:true,stage:'service-starting'}});
+    checks.grokWaiting=startingUi.text.includes('サービス起動待ち')&&startingUi.text.includes('前回 ')
+      &&startingUi.grokNumbers[0]==='57'&&!startingUi.text.includes('Grok Buildにログイン')&&!startingUi.overflow;
+    const stale=grokRefreshResult(allFive.grok.data,{status:'unknown',message:'残量取得がタイムアウトしました。'});
+    const staleUi=await fixture({...allFive,grok:stale.slice});
+    checks.grokRetryNotice=staleUi.text.includes('前回の値')&&staleUi.text.includes('20秒後に再試行')
+      &&staleUi.grokNumbers[0]==='57'&&!staleUi.text.includes('Grok Buildにログイン')&&!staleUi.overflow;
+    await capture('sample-grok-retry.png');
     const authFixture=await fixture({...allFive,grok:{data:{status:'signed-out',message:'Sign in',buckets:[]},refreshing:false,error:null}});
     checks.grokLogin=authFixture.text.includes('Grok Buildにログイン')&&!authFixture.text.includes('grok login');
     ui=await fixture(allFive);
@@ -778,7 +788,7 @@ async function verifyOnce(){
     ui,
     checks,
     successfulReads,
-    uiChecksPass:!failure&&Object.keys(checks).length===21&&Object.values(checks).every(Boolean),
+    uiChecksPass:!failure&&Object.keys(checks).length===23&&Object.values(checks).every(Boolean),
     failure
   },null,2));
   if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();

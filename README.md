@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.5.3
+# AI Usage / 残量（旧：Codex Usage）v1.5.4
 
 ![Five supported AI tools, illustrative weekly quotas / 主要５AIの週間枠の表示例](docs/assets/thumbnail.png)
 
@@ -88,6 +88,8 @@ Anthropic 公式の認証規定に準拠するため、AI Usage は Claude の�
 
 Available windows vary by account. The app shows the windows Codex and Antigravity return and displays **Unavailable / 取得不可** when a value or balance is missing. Codex and Antigravity errors are handled independently, and after a failed refresh each section keeps and labels any previously fetched values. / 取得できる利用枠はアカウントによって異なります。CodexおよびAntigravityから返った枠だけを表示し、値や残高が返らないときは「取得不可」と表示します。Codex側とAntigravity側のエラーは独立して扱い、更新に失敗したときも前回の値があれば各セクションにその旨を表示します。
 
+**サービス起動待ち** means the Grok CLI is starting its background service. Keep the card open or use the other cards while it starts. A temporary failure triggers one retry after 20 seconds per refresh. / **サービス起動待ち** は、Grok CLIが準備中の状態です。ほかのカードはそのまま使えます。一時的な取得失敗には、手動・自動更新のたびに20秒後に1回再試行します。
+
 A timeout can leave the last successful reading on screen. Check the timestamp and try **Refresh**. A timeout alone does not require a new sign-in. / 応答が遅いと、前回の値と取得時刻を表示する場合があります。「更新」で再試行してください。タイムアウトだけで再ログインする必要はありません。
 
 Codex can make three attempts within one read. A temporary connection failure can trigger a separate retry after 20 seconds. Claude Code reflects the latest local session. / Codexは1回の取得中に最大3回試します。一時的な通信エラーでは20秒後に再試行する場合があります。Claude Codeの表示は直近のローカルセッションに基づきます。
@@ -126,13 +128,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.5.3-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.5.4-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.5.4 (2026-12-28)** — Grok Build now shows service startup delays and retries each failed refresh once on temporary errors. / Grok Buildのサービス起動待ちを表示し、手動・自動更新のたびに一時エラーを1回再試行します。
 - **v1.5.3 (2026-12-28)** — Clarified what to do after a failed retry and removed an inaccessible developer link. / 再試行が失敗したときの案内を修正し、一般公開されていない開発者向けリンクを外しました。
 - **v1.5.2 (2026-12-28)** — Added Grok Build as the fifth service, browser sign-in, independent progress indicators, a bounded waiting time and automatic recovery for transient failures. The top bar shows the running version and a Manual button. / 5つ目のGrok Buildに対応。ブラウザー認証、各AIの進捗表示、待ち時間の上限、一時エラー時の再試行を追加しました。左上に実行中の版を表示し、「PDF」を「マニュアル」に変更しました。
 

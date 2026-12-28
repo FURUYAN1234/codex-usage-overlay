@@ -268,6 +268,7 @@ function formatSliceStatus(id,slice){
   if(slice.refreshing){
     const age=Math.max(0,Math.floor((Date.now()-(state.startedAt?.[id]||Date.now()))/1000));
     const previous=slice.data?.updatedAt&&slice.data?.buckets?.length?' · 前回 '+updateTime.format(new Date(slice.data.updatedAt)):'';
+    if(id==='grok'&&slice.stage==='service-starting')return 'サービス起動待ち '+age+'秒'+previous;
     return (age<5?'Checking / 確認中':'取得中 '+age+'秒')+previous;
   }
   if(id==='grok'&&slice.data?.status!=='ok')return ({'signed-out':'Sign in / 未ログイン',missing:'Not installed / 未導入'})[slice.data?.status]||'Unavailable / 取得不可';

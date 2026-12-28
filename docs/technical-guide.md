@@ -1,4 +1,4 @@
-# AI Usage v1.5.3 · Technical guide / 技術解説
+# AI Usage v1.5.4 · Technical guide / 技術解説
 
 ## What “remaining” measures / 残り枠の定義
 
@@ -12,7 +12,7 @@ Grok CLI supplies the amount used. For a finite value from 0 to 100, the adapter
 
 The main process keeps a separate in-flight request for each provider. A second click reuses the active read. The renderer releases the button after 1.2 seconds and shows the elapsed wait on the relevant card after five seconds. / メインプロセスは各AIにつき取得処理を１件だけ管理します。再度押した場合は進行中の取得を共有します。更新受付から1.2秒でボタンを戻し、5秒を過ぎたカードに経過秒数を表示します。
 
-A failed read preserves available prior readings with their original times. A Grok login invalidates any pending result from the previous account. The Grok reader has a 60-second deadline even if a child pipe stays open. / 一時的な取得失敗では前回の数値と時刻を保持します。Grokの再認証時はそれまでのアカウントの処理結果を無効にします。子プロセスの出力が閉じない場合もGrokの１回の待機を60秒で打ち切ります。
+A failed read preserves available prior readings with their original times. A Grok login invalidates any pending result from the previous account. The Grok reader waits up to 90 seconds. On a service startup warning it allows up to 165 seconds from launch for the first attempt. A transient failure schedules one retry after 20 seconds, capped at 90 seconds. / 一時的な取得失敗では前回の数値と時刻を保持します。Grokの再認証時はそれまでのアカウントの処理結果を無効にします。Grokの待機は通常90秒までです。初回にサービスの起動待ちを検出した場合は起動から最大165秒まで待ちます。一時エラーでは20秒後に1回、最大90秒で再試行します。
 
 ## Validation and boundaries / 検証方法と範囲
 

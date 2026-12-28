@@ -17,30 +17,102 @@ export function normalizeGrokUsage(raw) {
     primary:{label:[plan,period].filter(Boolean).join(' · '),remainingPercent:Math.round((100-used)*100)/100,resetsAt},secondary:null}]};
 }
 
-// execFile may wait for inherited pipes even after the child timeout on Windows.
-export async function readGrokUsage({signal,run=execute,timeoutMs=60000}={}) {
+
+export const GROK_TIMEOUT_MS=90000;
+export const GROK_STARTUP_TIMEOUT_MS=165000;
+export const GROK_RETRY_MS=20000;
+const starting=/still waiting for (?:Grok's )?background service to start/i;
+const failure=reason=>({...note('unknown',({
+  'service-timeout':'Grokのサービス起動待ちがあり、残量取得がタイムアウトしました。',
+  timeout:'Grokの残量取得がタイムアウトしました。',
+  'invalid-response':'Grokから有効な残量が返りませんでした。',
+  cancelled:'取得を中止しました。',
+  command:'Grokの残量取得に失敗しました。'
+})[reason]),reason});
+
+export function grokRefreshResult(previous,data,{afterLogin=false,isRetry=false}={}){
+  const transient=data.status==='unknown'||(afterLogin&&data.status==='signed-out');
+  const retry=transient&&!isRetry&&data.reason!=='cancelled';
+  const reason=data.status==='signed-out'?'ログインの反映を待っています。':data.message;
+  const message=reason+(retry?'20秒後に再試行します。':'次の自動更新か「更新」で再試行します。');
+  const retain=transient&&previous?.status==='ok';
+  const showMessage=data.status==='unknown'||retry;
+  return {retry,slice:{
+    data:retain?previous:showMessage?{...data,message}:data,
+    refreshing:false,error:retain?message:null
+  }};
+}
+
+function parseResponse(stdout){
+  try{
+    const data=normalizeGrokUsage(JSON.parse(stdout.replace(/^\uFEFF/,'').trim()));
+    return data.status==='ok'?data:failure('invalid-response');
+  }catch{return failure('invalid-response');}
+}
+
+// A background service can inherit the CLI pipes. A clean CLI exit plus a
+// complete, validated response is sufficient even if "close" never arrives.
+export async function readGrokUsage({signal,run=execute,timeoutMs=GROK_TIMEOUT_MS,
+  startupTimeoutMs=timeoutMs===GROK_TIMEOUT_MS?GROK_STARTUP_TIMEOUT_MS:timeoutMs,onProgress}={}) {
+  if(signal?.aborted)return failure('cancelled');
   const child=new AbortController();
-  let timer;
-  const cancel=()=>child.abort();
-  const stopped=new Promise((_,reject)=>{
-    child.signal.addEventListener('abort',()=>reject(new Error('cancelled')),{once:true});
-    signal?.addEventListener('abort',cancel,{once:true});
-    timer=setTimeout(cancel,timeoutMs);
-  });
+  const startedAt=Date.now();
+  let timer,proc,finish,waiting=false,exited=false,stdout='',stderr='';
+  const early=new Promise(resolve=>{finish=resolve;});
+  const cancel=()=>{
+    finish(failure(signal?.aborted?'cancelled':waiting?'service-timeout':'timeout'));
+    child.abort();
+  };
+  const schedule=limit=>{
+    clearTimeout(timer);
+    timer=setTimeout(cancel,Math.max(0,limit-(Date.now()-startedAt)));
+  };
+  const checkExit=()=>{
+    if(!exited||!stdout)return;
+    const data=parseResponse(stdout);
+    if(data.status==='ok')finish(data);
+  };
+  const onExit=code=>{exited=code===0;checkExit();};
+  const onOutput=chunk=>{stdout=(stdout+chunk).slice(0,65537);checkExit();};
+  const onErrorOutput=chunk=>{
+    stderr=(stderr+chunk).slice(-4096);
+    if(waiting||!starting.test(stderr))return;
+    waiting=true;
+    if(startupTimeoutMs>timeoutMs)schedule(startupTimeoutMs);
+    onProgress?.('service-starting');
+  };
   const exe=join(homedir(),'.grok','bin',process.platform==='win32'?'grok.exe':'grok');
   try {
-    if(signal?.aborted)return note('unknown','キャンセルされました。');
-    const {stdout}=await Promise.race([stopped,run(exe,['usage','--json'],{
-      cwd:homedir(),signal:child.signal,windowsHide:true,timeout:timeoutMs,maxBuffer:65536
-    })]);
-    return normalizeGrokUsage(JSON.parse(stdout.replace(/^\uFEFF/,'').trim()));
+    signal?.addEventListener('abort',cancel,{once:true});
+    schedule(timeoutMs);
+    const result=run(exe,['usage','--json'],{
+      cwd:homedir(),signal:child.signal,windowsHide:true,
+      // The CLI normally stops waiting after 60s, before our extended deadline.
+      env:startupTimeoutMs>timeoutMs&&!process.env.GROK_AGENT_HOST_READY_TIMEOUT_SECS
+        ?{...process.env,GROK_AGENT_HOST_READY_TIMEOUT_SECS:'120'}:process.env,
+      timeout:Math.max(timeoutMs,startupTimeoutMs),maxBuffer:65536
+    });
+    proc=result.child;
+    proc?.stderr?.on('data',onErrorOutput);
+    proc?.stdout?.on('data',onOutput);
+    proc?.once('exit',onExit);
+    return await Promise.race([early,result.then(value=>parseResponse(value.stdout))]);
   } catch(error) {
+    if(signal?.aborted)return failure('cancelled');
     if(error?.code==='ENOENT')return note('missing','Grok CLI not found / 標準の場所にGrok CLIがありません。');
-    if(/not (?:signed|logged) in|unauthenticated/i.test(String(error?.stderr||'')+' '+String(error?.stdout||'')))
+    const text=stderr+' '+String(error?.stderr||'')+' '+String(error?.stdout||'');
+    if(/not (?:signed|logged) in|unauthenticated/i.test(text))
       return note('signed-out','「ログイン」で公式認証を開きます。完了すると残量を自動更新します。');
-    return note('unknown','Grok Buildの残量取得が遅れています。自動で再確認します。');
+    if(error?.killed||error?.code==='ETIMEDOUT'||/timed out|timeout|background service was not ready within/i.test(text))
+      return failure(waiting||starting.test(text)||/background service was not ready within/i.test(text)?'service-timeout':'timeout');
+    return failure('command');
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort',cancel);
+    proc?.removeListener('exit',onExit);
+    proc?.stderr?.removeListener('data',onErrorOutput);
+    proc?.stdout?.removeListener('data',onOutput);
+    proc?.stderr?.destroy();
+    proc?.stdout?.destroy();
   }
 }

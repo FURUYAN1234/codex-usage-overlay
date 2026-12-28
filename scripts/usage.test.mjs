@@ -811,3 +811,83 @@ test('Grok read always returns even if a child pipe never closes; the next read 
   const next=await readGrokUsage({run:async()=>({stdout:'{"status":"ok","usedPercent":16}'})});
   assert.equal(next.buckets[0].primary.remainingPercent,84);
 });
+
+test('Grok retries once per refresh and retains the original timestamp only on transient failure',async()=>{
+  const {grokRefreshResult}=await import('../dist/monitor/grok-usage.js');
+  const ok=normalizeGrokUsage({status:'ok',usedPercent:0.1});
+  const failure={status:'unknown',message:'起動待ちでタイムアウトしました。'};
+  for(const trigger of ['startup','manual','scheduled']){
+    const first=grokRefreshResult(ok,failure);
+    assert.equal(first.retry,true,trigger);
+    assert.equal(first.slice.data,ok);
+    assert.match(first.slice.error,/起動待ち.*20秒/);
+    const last=grokRefreshResult(first.slice.data,failure,{isRetry:true});
+    assert.equal(last.retry,false);
+    assert.doesNotMatch(last.slice.error,/20秒/);
+    assert.equal(last.slice.data.updatedAt,ok.updatedAt);
+  }
+  const signedOut={status:'signed-out',message:'ログイン'};
+  assert.equal(grokRefreshResult(ok,signedOut).slice.data,signedOut);
+  assert.equal(grokRefreshResult(ok,signedOut).retry,false);
+  assert.equal(grokRefreshResult(null,signedOut,{afterLogin:true}).retry,true);
+  assert.equal(grokRefreshResult(null,{status:'missing'}).retry,false);
+  assert.equal(grokRefreshResult(null,ok,{isRetry:true}).slice.error,null);
+});
+
+test('Grok distinguishes service timeout, CLI delay, auth and malformed output without exposing stderr',async()=>{
+  const failed=async stderr=>readGrokUsage({run:async()=>{throw {stderr}}});
+  const daemon=await failed("grok: still waiting for Grok's background service to start (80s)\nError: Couldn't load usage: timed out reading usage\nprivate-string");
+  assert.equal(daemon.reason,'service-timeout');
+  assert.doesNotMatch(daemon.message,/private-string|ログイン/);
+  assert.equal((await failed('timed out reading usage')).reason,'timeout');
+  assert.equal((await failed('unauthenticated')).status,'signed-out');
+  assert.equal((await failed('other failure')).reason,'command');
+  assert.equal((await readGrokUsage({run:async()=>({stdout:'invalid'})})).reason,'invalid-response');
+  assert.equal((await readGrokUsage({timeoutMs:25,run:()=>new Promise(()=>{})})).reason,'timeout');
+});
+
+function grokPipe(run){
+  return (...args)=>{
+    const child=Object.assign(new EventEmitter(),{stdout:new PassThrough(),stderr:new PassThrough()});
+    return Object.assign(new Promise((resolve,reject)=>queueMicrotask(()=>run(child,resolve,reject,args[2]))),{child});
+  };
+}
+test('Grok gives a starting background service extra time once and accepts a clean exit with inherited pipes',async()=>{
+  const stages=[];
+  const run=grokPipe(child=>{
+    child.stderr.write('grok: still waiting for Grok');
+    child.stderr.write("'s background service to start (5s)\n");
+    setTimeout(()=>{
+      child.stdout.write('{"status":"ok","usedPercent":0.1}');
+      child.emit('exit',0,null);
+    },55);
+  });
+  const result=await readGrokUsage({run,timeoutMs:25,startupTimeoutMs:500,onProgress:stage=>stages.push(stage)});
+  assert.deepEqual(stages,['service-starting']);
+  assert.equal(result.buckets[0].primary.remainingPercent,99.9);
+});
+test('Grok bounds repeated startup warnings, respects cancellation and rejects a nonzero exit',async()=>{
+  const warning="grok: still waiting for Grok's background service to start (5s)\n";
+  const run=grokPipe(child=>{child.stderr.write(warning.repeat(2));});
+  assert.equal((await readGrokUsage({run,timeoutMs:20,startupTimeoutMs:45})).reason,'service-timeout');
+  const controller=new AbortController();
+  const pending=readGrokUsage({run,signal:controller.signal,timeoutMs:50,startupTimeoutMs:500,onProgress:()=>controller.abort()});
+  assert.equal((await pending).reason,'cancelled');
+  const bad=grokPipe((child,resolve,reject)=>{
+    child.stdout.write('{"status":"ok","usedPercent":0}');
+    child.emit('exit',1,null);
+    reject({stderr:'timed out reading usage'});
+  });
+  assert.equal((await readGrokUsage({run:bad})).reason,'timeout');
+});
+
+test('Grok increases only its child service budget and recognizes the official startup error',async()=>{
+  const previous=process.env.GROK_AGENT_HOST_READY_TIMEOUT_SECS;
+  const data=await readGrokUsage({run:async(exe,args,opts)=>{
+    assert.equal(opts.env.GROK_AGENT_HOST_READY_TIMEOUT_SECS,previous||'120');
+    assert.equal(opts.windowsHide,true);
+    throw {stderr:"Error: Couldn't load usage: Grok's background service was not ready within 60s and printed nothing."};
+  }});
+  assert.equal(process.env.GROK_AGENT_HOST_READY_TIMEOUT_SECS,previous);
+  assert.equal(data.reason,'service-timeout');
+});
