@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.5.4
+# AI Usage / 残量（旧：Codex Usage）v1.5.5
 
 ![Five supported AI tools, illustrative weekly quotas / 主要５AIの週間枠の表示例](docs/assets/thumbnail.png)
 
@@ -16,7 +16,7 @@ See the percentage remaining, the next reset and the last successful check for e
 
 [![AI Usage 詳細マニュアル（PDF） / Detailed User Manual PDF](docs/assets/manual-pdf-button.png)](docs/AI_Usage_Manual_JA.pdf)
 
-[Download source ZIP for Windows / Windows用ソースZIPを取得](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub repository / GitHubリポジトリ](https://github.com/FURUYAN1234/codex-usage-overlay) · [Detailed Manual PDF / 詳細マニュアルPDF](docs/AI_Usage_Manual_JA.pdf)
+[**Download for Windows x64 / Windows版をダウンロード**](https://github.com/FURUYAN1234/codex-usage-overlay/releases/latest) · [Download source ZIP for Windows / Windows用ソースZIPを取得](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub repository / GitHubリポジトリ](https://github.com/FURUYAN1234/codex-usage-overlay) · [Detailed Manual PDF / 詳細マニュアルPDF](docs/AI_Usage_Manual_JA.pdf)
 
 A small Windows overlay for Codex, Antigravity, Muse Code, Claude Code, and Grok Build usage limits, reset times, and Codex credit balances. Supports collapsible cards, provider reordering, a graphical dark HUD mini mode, dynamic tray percentage icons, and auto-fit window height. The window and system tray show English and Japanese together. / Codex・Antigravity・Muse Code・Claude Code・Grok Buildの利用枠の残り、リセット予定時刻、Codexのクレジット残高を小さなWindowsウィンドウでまとめて確認できます。サービス別の折りたたみ・並び替え・グラフィカルな小型HUDバー・トレイ％アイコン・自動高さフィットに対応し、ウィンドウとトレイは英日併記です。
 
@@ -82,6 +82,12 @@ Anthropic 公式の認証規定に準拠するため、AI Usage は Claude の�
 | **─** / **□ (`❐`)** | Standard Windows minimize & maximize/restore / Windows標準の最小化・最大化／元に戻す | `─` minimizes to the taskbar; `□`/`❐` maximizes and restores freely / `─` でタスクバーへ最小化、`□`/`❐` で最大化・復元 |
 | **×** or **`Ctrl+Shift+U`** | Hide to / show from system tray / トレイへ収納・再表示 | Tray icon dynamically draws live `%` + bar; exit via **設定** or tray right-click → **Quit / 終了** / 収納中もトレイで％確認、終了は「設定」またはトレイ右クリック→終了 |
 
+### First use of Muse Code / Muse Codeを初めて使うとき
+
+**反映待ち**は、ログイン済みでも利用枠がまだ届いていない状態です。加入直後なら、Muse Codeで普段の作業を一度行い、AI Usageで「更新」を押します。反映待ちの間は20秒後に一度再取得します。AI Usageからプロンプトを送ることはありません。認証が切れたときはカードからログインし、別のアカウントに切り替えるときは「設定」を使います。
+
+**Awaiting usage** means the service has not yet returned an allowance. After your first task in Muse Code, click **Refresh**. AI Usage retries once after 20 seconds and never submits prompts for you. Sign in if authorization expires. Use **Settings** to switch accounts.
+
 ## Missing information / 取得できない情報
 
 ![One usage window and an unavailable credit balance with sample values / 利用枠が一つだけ取得でき、残高が表示できない場合の例（サンプル値）](docs/assets/availability-screen.png)
@@ -98,8 +104,8 @@ Codex can make three attempts within one read. A temporary connection failure ca
 
 Requires 64-bit Windows and at least one supported tool signed in: Codex Desktop/CLI, Google Antigravity CLI (`agy`), terminal Claude Code CLI **v2.1.80+** (Pro/Max/Ultra plan; note that Claude Desktop's regular chat UI alone does not invoke `statusLine`, and AI Usage never opens Claude browser login), Grok Build CLI, or Muse Code CLI (`muse` on Windows or WSL Ubuntu; note that Meta's consumer Muse desktop app subscription is a separate contract and currently provides no public API or CLI to read its remaining quota). / Windowsの64bit環境と、対応ツールのいずれかのログイン状態が必要です：Codex Desktop/CLI、Google Antigravity CLI（`agy`）、ターミナル版 Claude Code CLI **v2.1.80 以上**（Pro/Max/Ultra プラン。Claude デスクトップアプリの通常チャット単体では `statusLine` が動かないため更新されず、AI Usage からブラウザー認証も開きません）、Grok Build CLI、Muse Code CLI（WindowsまたはWSL Ubuntu上の `muse`。なおコンシューマー向けMuseデスクトップアプリのサブスクは別契約であり、現在その残量を取得する公式手段は提供されていません）。
 
-1. On Windows, install Node.js 22 or newer, then download and extract the [source ZIP / ソースZIP](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip). / WindowsでNode.js 22以上を用意し、ソースZIPを取得して展開します。
-2. Open PowerShell in the extracted project folder and run `npm ci` followed by `npm start`. For a previously packaged Windows ZIP, extract it and run `Codex Usage.exe` with its accompanying files. / 展開先でPowerShellを開き、`npm ci`、`npm start` の順に実行します。既にWindows用パッケージZIPをお持ちの場合は、全体を展開し、同梱ファイルと同じフォルダーの `Codex Usage.exe` を起動します。
+1. Download the Windows x64 ZIP and SHA256SUMS.txt from [Releases](https://github.com/FURUYAN1234/codex-usage-overlay/releases/latest). Check the SHA-256 before opening the unsigned app. / 配布ページでWindows x64用ZIPとSHA256SUMS.txtを入手します。アプリは未署名です。入手元とSHA-256を確認してください。
+2. Extract the whole ZIP and open **Codex Usage.exe**. Keep the folder together. / ZIPをすべて展開し、同じフォルダーにあるファイルを移動せずに **Codex Usage.exe** を開きます。PowerShellでコマンドを入力する必要はありません。
 3. Wait for the first refresh. If a provider needs sign-in, click the sign-in button on its card (it opens your browser without a console window and refreshes automatically) or click **Refresh / 更新**. / 初回取得を待ちます。ログインが必要なサービスはカード内のログインボタンから（黒い窓を出さずにブラウザーで認証でき、完了後に自動更新されます）ログインするか、「更新」を押してください。
 
 The executable is unsigned. This app uses your existing official sign-ins, so no manual API key input is required. / 実行ファイルは未署名です。各サービスの公式ログイン状態を利用するため、このアプリへのAPIキー手入力は不要です。
@@ -109,6 +115,8 @@ The executable is unsigned. This app uses your existing official sign-ins, so no
 Create a shortcut to `Codex Usage.exe`, press Win+R, open `shell:startup`, and place the shortcut there. Remove the shortcut to disable automatic startup. / `Codex Usage.exe` のショートカットを作成し、Win＋Rで `shell:startup` を開いてその中に置きます。自動起動を解除するときはショートカットを削除します。
 
 ## Data handling / データの扱い
+
+If the display process stops, the app attempts to reload it. A small local lifecycle log records event times, version, process ID and exit categories. / 表示処理が異常終了すると、画面の再読み込みを試みます。起動や終了の時刻・版・プロセス番号・終了区分は端末内の小さなログに記録します。画面が見えない場合はトレイから再表示し、アイコンもなければアプリを起動し直してください。
 
 The app reads usage metadata strictly in read-only mode: Codex `app-server` (`account/rateLimits/read`), Antigravity (`agy usage --json`), Muse Code (`muse usage --json`), Grok Build (`grok usage --json`), and Claude Code's official `statusLine` `rate_limits` via a local cache file (`%LOCALAPPDATA%\codex-usage-overlay\claude-rate-limits.json`). AI Usage never reads `~/.claude/.credentials.json` and never calls Anthropic APIs directly; existing custom `statusLine` settings in `~/.claude/settings.json` are never overwritten. Only normalized remaining percentages, reset times, plan tier labels, and Codex credit balances pass to the renderer; credentials, OAuth tokens, conversation logs, and raw backend errors are never exposed. / 各サービスの残量は読み取り専用でのみ取得します（Codex `account/rateLimits/read`、Antigravity `agy usage --json`、Muse Code `muse usage --json`、Grok Build `grok usage --json`、Claude Code 公式 `statusLine` の `rate_limits` ローカルキャッシュ）。Claude の認証ファイル（`~/.claude/.credentials.json`）の読み込みや Anthropic API への直接送信は一切行わず、`~/.claude/settings.json` に既存の独自 `statusLine` がある場合も上書きしません。整形済みの残り％・リセット時刻・プラン名・Codexクレジット残高だけを画面へ渡し、認証情報・トークン・会話ログ・生のエラー文面は一切画面へ渡しません。
 
@@ -128,13 +136,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.5.4-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.5.5-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.5.5 (2026-12-28)** — Distinguishes missing first-use data from expired sign-in, handles delayed helpers and tries to restore the window after a renderer failure. / Muse Codeの初回反映待ちと認証切れを区別し、取得処理の遅延時の案内と画面の復帰処理を改善しました。
 - **v1.5.4 (2026-12-28)** — Grok Build now shows service startup delays and retries each failed refresh once on temporary errors. / Grok Buildのサービス起動待ちを表示し、手動・自動更新のたびに一時エラーを1回再試行します。
 - **v1.5.3 (2026-12-28)** — Clarified what to do after a failed retry and removed an inaccessible developer link. / 再試行が失敗したときの案内を修正し、一般公開されていない開発者向けリンクを外しました。
 - **v1.5.2 (2026-12-28)** — Added Grok Build as the fifth service, browser sign-in, independent progress indicators, a bounded waiting time and automatic recovery for transient failures. The top bar shows the running version and a Manual button. / 5つ目のGrok Buildに対応。ブラウザー認証、各AIの進捗表示、待ち時間の上限、一時エラー時の再試行を追加しました。左上に実行中の版を表示し、「PDF」を「マニュアル」に変更しました。

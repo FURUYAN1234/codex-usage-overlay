@@ -156,6 +156,11 @@ export function createLoginManager({ openExternal, spawnProcess = spawn, resolve
     child.stdout?.on('data', handleOutput);
     child.stderr?.on('data', handleOutput);
     child.stdin?.on('error', () => {});
+    const streamError = () => {
+      if (active.get(providerId) === entry) cancel(providerId);
+    };
+    child.stdout?.on('error', streamError);
+    child.stderr?.on('error', streamError);
     child.on('error', () => {
       if (entry.cancelled) return;
       clearTimeout(entry.timer);

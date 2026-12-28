@@ -196,7 +196,7 @@ function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=
     container.append(buildClaudeGuide(data));
     return;
   }
-  if(['unavailable','missing','signed-out','unknown'].includes(data?.status)){
+  if(['unavailable','missing','signed-out','unknown','pending'].includes(data?.status)){
     container.append(element('p','notice-box',data.message||unavailable));
     return;
   }
@@ -272,6 +272,7 @@ function formatSliceStatus(id,slice){
     return (age<5?'Checking / 確認中':'取得中 '+age+'秒')+previous;
   }
   if(id==='grok'&&slice.data?.status!=='ok')return ({'signed-out':'Sign in / 未ログイン',missing:'Not installed / 未導入'})[slice.data?.status]||'Unavailable / 取得不可';
+  if(id==='muse'&&slice.data?.status==='pending')return 'Awaiting usage / 反映待ち';
   if(slice.data?.status==='unavailable')return 'Not subscribed / 未契約';
   if(slice.data?.status==='setup_required')return 'Setup required / 要連携設定';
   if(slice.data?.status==='setup_custom')return 'Custom statusLine / 既存設定保護';
@@ -357,7 +358,7 @@ function renderProviderSection(id,index,total){
   errEl.setAttribute('role','status');
   errEl.hidden=!slice.error||slice.refreshing;
   if(slice.error){
-    const nextStep=id==='grok'?'':slice.data
+    const nextStep=id==='grok'||(id==='muse'&&!slice.data)?'':slice.data
       ?'Showing the last values. / 前回取得した値を表示しています。'
       :id==='claude'
         ?'Check Claude Code statusLine settings or click Refresh. / Claude Code の statusLine 設定を確認するか「更新」をお試しください。'
@@ -450,7 +451,9 @@ function renderProviderSection(id,index,total){
     }
   }else{
     const loginState=state.ui?.login?.[id];
-    const needsSignIn=id==='grok'
+    const needsSignIn=id==='muse'
+      ?Boolean(loginState?.active||(!slice.refreshing&&state.signInNeeded?.muse))
+      :id==='grok'
       ?Boolean(loginState?.active||slice.data?.status==='signed-out')
       :Boolean(loginState?.active||(!slice.refreshing&&(slice.data?.status==='unavailable'||(slice.error&&state.signInNeeded?.[id]))));
     if(needsSignIn){

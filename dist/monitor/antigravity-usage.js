@@ -177,6 +177,9 @@ function runSingleAttempt({ command, spawnProcess, timeoutMs, closeTimeoutMs, si
       });
       child.stdout.setEncoding('utf8');
       child.stderr.setEncoding('utf8');
+      const pipeError = () => finish(new AntigravityUsageReadError('connection'));
+      child.stdout.on('error', pipeError);
+      child.stderr.on('error', pipeError);
       child.stdout.on('data', chunk => {
         if (finished) return;
         stdout += chunk.toString('utf8');
@@ -306,6 +309,8 @@ export async function readAntigravityAuthFingerprint({
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe']
       });
+      child.stdout?.on('error', () => done(null));
+      child.stderr?.on('error', () => done(null));
       child.stdout?.setEncoding?.('utf8');
       child.stdout?.on('data', chunk => {
         if (!finished && stdout.length < 4096) stdout += chunk.toString('utf8');

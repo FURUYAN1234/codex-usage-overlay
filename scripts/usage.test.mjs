@@ -657,7 +657,7 @@ test('Windowless login extracts official device URL/code, rejects untrusted host
 
   const mgr = loginApi.createLoginManager({
     openExternal: url => opened.push(url),
-    resolveCommand: async () => ({ command: 'wsl.exe', args: ['-d', 'Ubuntu', '--', '/home/furu/.local/bin/muse', 'login'], autoOpenBrowser: true }),
+    resolveCommand: async () => ({ command: 'wsl.exe', args: ['-d', 'Ubuntu', '--', '/home/example/.local/bin/muse', 'login'], autoOpenBrowser: true }),
     spawnProcess: () => child,
     onStateChange: (_id, st) => states.push(st),
     onComplete: (id, ok) => { completed = { id, ok }; }
@@ -890,4 +890,47 @@ test('Grok increases only its child service budget and recognizes the official s
   }});
   assert.equal(process.env.GROK_AGENT_HOST_READY_TIMEOUT_SECS,previous);
   assert.equal(data.reason,'service-timeout');
+});
+
+test('Muse first use is pending, separate from a missing plan, bad input or expired login',()=>{
+  const pending=museApi.normalizeMuseUsage({schemaVersion:1,allowance:null,
+    reason:'server_sent_no_usage',hint:'private hint'});
+  assert.equal(pending.status,'pending');
+  assert.equal(pending.buckets.length,0);
+  assert.match(pending.message,/初回/);
+  assert.doesNotMatch(pending.message,/private hint|ログイン|未契約/);
+  assert.equal(museApi.normalizeMuseUsage({schemaVersion:1,allowance:null,reason:'no_subscription'}).status,'unavailable');
+  assert.throws(()=>museApi.normalizeMuseUsage({schemaVersion:1,allowance:null,reason:'login_required'}),{code:'auth'});
+  assert.throws(()=>museApi.normalizeMuseUsage({schemaVersion:1,allowance:{}}),{code:'response'});
+});
+
+test('Everyday Usage supports a 5-hour allowance without an explicit duration and weekly zero use',()=>{
+  const active=museApi.normalizeMuseUsage({schemaVersion:1,allowance:{
+    tier:'Muse Code Everyday Usage',window:{usedPercent:1,resetsAtMs:now+18_000_000},weekly:{usedPercent:0,resetsAtMs:now+604_800_000}
+  }});
+  assert.equal(active.plan,'Muse Code Everyday Usage');
+  assert.equal(active.buckets[0].primary.remainingPercent,99);
+  assert.match(active.buckets[0].primary.label,/5時間枠/);
+  assert.equal(active.buckets[0].secondary.remainingPercent,100);
+  assert.equal(active.buckets[0].secondary.resetsAt,Math.floor((now+604_800_000)/1000));
+});
+
+test('A broken usage pipe fails only its own read without showing a console',async()=>{
+  for(const stream of ['stdout','stderr']){
+    for(const fn of [api.readAccountUsage,agApi.readAntigravityUsage,museApi.readMuseUsage]){
+      let proc;
+      const spawnProcess=(_exe,_args,opts)=>{
+        proc=Object.assign(new EventEmitter(),{pid:81,stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),
+          kill(){queueMicrotask(()=>proc.emit('exit',null));return true;}});
+        proc.hidden=opts.windowsHide;
+        return proc;
+      };
+      const work=fn({executable:'fixture',target:{command:'fixture',args:['usage','--json']},maxAttempts:1,spawnProcess,timeoutMs:150});
+      const rejection=assert.rejects(work,err=>['connection','cleanup'].includes(err.code));
+      assert.equal(proc.hidden,true);
+      assert.ok(proc[stream].listenerCount('error')>0);
+      proc[stream].emit('error',new Error('synthetic pipe failure'));
+      await rejection;
+    }
+  }
 });

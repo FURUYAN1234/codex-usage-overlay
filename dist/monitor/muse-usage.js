@@ -87,6 +87,16 @@ export function normalizeMuseUsage(payload, now = Date.now()) {
   }
   if (!payload.allowance || typeof payload.allowance !== 'object') {
     const reason = String(payload.reason || '').toLowerCase();
+    if (reason === 'server_sent_no_usage') {
+      return {
+        status: 'pending',
+        reason,
+        message: 'Waiting for usage data / 利用枠の反映待ちです。初回利用前は残量が届かないことがあります。Muse Codeを一度使ってから「更新」を押してください。',
+        updatedAt: new Date(now).toISOString(),
+        plan: null,
+        buckets: []
+      };
+    }
     if (reason === 'no_allowance' || reason === 'no_subscription') {
       return {
         status: 'unavailable',
@@ -106,6 +116,7 @@ export function normalizeMuseUsage(payload, now = Date.now()) {
   const allowance = payload.allowance;
   const primary = normalizeMuseWindow(allowance.window || allowance.primary, 'window');
   const secondary = normalizeMuseWindow(allowance.weekly || allowance.secondary, 'weekly');
+  if (!primary && !secondary) throw new MuseUsageReadError('response');
   const rawTier = typeof allowance.tier === 'string'
     ? allowance.tier.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 40)
     : null;
@@ -138,7 +149,7 @@ export async function resolveMuseCommand({ env = process.env, checkAccess = acce
   }
   if (process.platform === 'win32') {
     // WSL Ubuntu 内の Muse CLI を検出（読み取り専用の存在確認）
-    const found = await new Promise(resolve => {
+    const found = await new Promise((resolve, reject) => {
       let out = '';
       let settled = false;
       const done = value => { if (!settled) { settled = true; resolve(value); } };
@@ -148,7 +159,15 @@ export async function resolveMuseCommand({ env = process.env, checkAccess = acce
           windowsHide: true,
           stdio: ['ignore', 'pipe', 'ignore']
         });
-        const timer = setTimeout(() => { try { probe.kill(); } catch {} done(''); }, 4000);
+        const fail = code => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          try { probe.kill(); } catch {}
+          reject(new MuseUsageReadError(code));
+        };
+        const timer = setTimeout(() => fail('timeout'), 15000);
+        probe.stdout.on('error', () => fail('connection'));
         probe.stdout.setEncoding('utf8');
         probe.stdout.on('data', chunk => { if (out.length < 4096) out += chunk; });
         probe.on('error', () => { clearTimeout(timer); done(''); });
@@ -204,6 +223,9 @@ export async function readMuseUsage({
       });
       child.stdout.setEncoding('utf8');
       child.stderr.setEncoding('utf8');
+      const pipeError = () => finish(new MuseUsageReadError('connection'));
+      child.stdout.on('error', pipeError);
+      child.stderr.on('error', pipeError);
       child.stdout.on('data', chunk => {
         if (finished) return;
         stdout += chunk.toString('utf8');

@@ -140,7 +140,10 @@ export async function readAccountUsage({ executable, spawnProcess = spawn, timeo
       // Do not copy stderr, auth files, conversation logs or account identities.
       child.stderr.on('data', () => {});
       child.on('error', () => {if(child.pid==null)exited=true;finish(new UsageReadError('connection'));});
-      child.stdin.on('error', () => finish(new UsageReadError('connection')));
+      const pipeError = () => finish(new UsageReadError('connection'));
+      child.stdin.on('error', pipeError);
+      child.stdout.on('error', pipeError);
+      child.stderr.on('error', pipeError);
       child.on('exit', () => {exited=true;finish(new UsageReadError('connection'));});
       child.stdout.on('data', chunk => {
         if (finished) return;

@@ -1,6 +1,7 @@
 import {readGrokUsage,normalizeGrokUsage,grokRefreshResult,GROK_TIMEOUT_MS,GROK_STARTUP_TIMEOUT_MS,GROK_RETRY_MS} from '../monitor/grok-usage.js';
 import {app,clipboard,ipcMain,Menu,nativeImage,shell,Tray,globalShortcut} from 'electron';
 import {spawn} from 'node:child_process';
+import {appendFileSync,existsSync,renameSync,statSync} from 'node:fs';
 import {access,writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -105,6 +106,33 @@ const loginManager=createLoginManager({
   }
 });
 
+// Keep only coarse lifecycle events. Never log provider output, accounts or paths.
+function lifecycle(event,detail=''){
+  try{
+    const file=path.join(app.getPath('userData'),'usage-lifecycle.log');
+    const row=[new Date().toISOString(),app.getVersion(),process.pid,event,detail].join(' ').trim()+'\n';
+    if(existsSync(file)&&statSync(file).size>32768)renameSync(file,file+'.previous');
+    appendFileSync(file,row,{encoding:'utf8',mode:0o600});
+  }catch{/* A diagnostic write must never interrupt a refresh. */}
+}
+
+function watchRenderer(window){
+  let lastRecovery=0;
+  window.webContents.on('render-process-gone',(_event,details)=>{
+    if(quitting||window.isDestroyed())return;
+    lifecycle('renderer-gone',details.reason);
+    if(Date.now()-lastRecovery<30000)return;
+    lastRecovery=Date.now();
+    // Reuse the same local UI and in-memory state. usage:ready republishes it.
+    setTimeout(()=>{
+      if(!quitting&&!window.isDestroyed()&&!window.webContents.isDestroyed()&&window.webContents.isCrashed()){
+        window.webContents.reload();
+      }
+    },350);
+  });
+  window.webContents.on('did-finish-load',()=>lifecycle('renderer-ready'));
+}
+
 function updateTrayAndTitle(){
   const summary=pickTraySummary(state);
   if(tray&&!tray.isDestroyed()){
@@ -119,7 +147,9 @@ function updateTrayAndTitle(){
 }
 
 function publish(){
-  if(win&&!win.isDestroyed())win.webContents.send('usage:state',state);
+  if(win&&!win.isDestroyed()&&!win.webContents.isDestroyed()&&!win.webContents.isCrashed()){
+    win.webContents.send('usage:state',state);
+  }
   updateTrayAndTitle();
 }
 
@@ -197,8 +227,8 @@ function beginRead(id){
 }
 const recoveryTimers=new Map();
 function retryOnce(id,err,refresh){
-  state.signInNeeded[id]=err.code==='account';
-  if(!['connection','timeout','network','cleanup'].includes(err.code)||recoveryTimers.has(id))return;
+  state.signInNeeded[id]=id==='muse'?err.code==='auth':err.code==='account';
+  if(!['connection','timeout','network','cleanup','pending'].includes(err.code)||recoveryTimers.has(id))return;
   const timer=setTimeout(async()=>{
     if(!quitting)await refresh();
     recoveryTimers.delete(id);
@@ -242,11 +272,17 @@ async function refreshMuse(){
   inFlight.muse=(async()=>{
     try{
       const data=await readMuseUsage({signal:controller.signal});
-      successfulReads.muse++;clearRecovery('muse');
+      if(data.status==='pending'){
+        retryOnce('muse',{code:'pending'},refreshMuse);
+      }else{
+        if(data.status==='ready')successfulReads.muse++;
+        clearRecovery('muse');
+      }
       state={...state,muse:{...state.muse,data,error:null}};
       autoCollapseUnsubscribed('muse',data?.status==='unavailable');
     }catch(error){retryOnce('muse',error,refreshMuse);
-      state={...state,muse:{...state.muse,error:museErrorMessage(error)}};
+      const previous=state.muse.data?.status==='ready'&&!state.signInNeeded.muse?state.muse.data:null;
+      state={...state,muse:{...state.muse,data:previous,error:museErrorMessage(error)}};
       if(error instanceof MuseUsageReadError&&error.code==='missing'){
         autoCollapseUnsubscribed('muse',true);
       }
@@ -366,6 +402,7 @@ async function handleClaudeUpdate(){
         controller.abort();
         if(claudeWatcher)await claudeWatcher.close().catch(()=>{});
         app.releaseSingleInstanceLock();
+        lifecycle('claude-update-relaunch');
         app.relaunch();
         app.exit(0);
       },700);
@@ -568,6 +605,7 @@ function openAppMenu(){
 
 function showAndFocusWindow(){
   if(!win||win.isDestroyed())return;
+  if(win.webContents.isCrashed())win.webContents.reload();
   if(win.isMinimized())win.restore();
   win.show();
   win.focus();
@@ -630,6 +668,13 @@ async function verifyOnce(){
     checks.liveGrok=liveGrok?.status==='ok'
       ?ui.grokNumbers[0]===fmt(liveGrok.buckets[0].primary.remainingPercent)
       :liveGrok?.status==='signed-out'||liveGrok?.status==='missing';
+    const museMatches=page=>{
+      const data=state.muse.data;
+      if(data?.status!=='ready')return false;
+      const numbers=data.buckets.flatMap(b=>[b.primary,b.secondary].filter(Boolean)).map(b=>fmt(b.remainingPercent));
+      return numbers.length>0&&page.museNumbers.join(',')===numbers.join(',')&&(!data.plan||page.text.includes(data.plan));
+    };
+    checks.liveMuse=museMatches(ui);
     checks.liveLayout=!ui.overflow&&!ui.refreshDisabled&&ui.order.join(',')==='codex,antigravity,muse,claude,grok';
 
     checks.versionAndManual=ui.text.includes('v'+app.getVersion())&&ui.text.includes('マニュアル');
@@ -642,7 +687,8 @@ async function verifyOnce(){
     while(Object.values(inFlight).some(Boolean)&&Date.now()-pressedAt<GROK_STARTUP_TIMEOUT_MS+5000)await pause();
     await pause();
     ui=await inspect();
-    checks.liveManualRefresh=['codex','antigravity','grok'].every(id=>successfulReads[id]>before[id])
+    checks.liveManualRefresh=['codex','antigravity','grok','muse'].every(id=>successfulReads[id]>before[id])
+      &&museMatches(ui)&&!state.muse.error&&!state.muse.refreshing
       &&!ui.refreshDisabled&&!state.grok.refreshing&&!state.grok.error&&!state.error&&!state.antigravity.error;
     const liveState=structuredClone(state);
     const fixture=async value=>{win.webContents.send('usage:state',value);await pause();return inspect();};
@@ -692,6 +738,13 @@ async function verifyOnce(){
     checks.grokRetryNotice=staleUi.text.includes('前回の値')&&staleUi.text.includes('20秒後に再試行')
       &&staleUi.grokNumbers[0]==='57'&&!staleUi.text.includes('Grok Buildにログイン')&&!staleUi.overflow;
     await capture('sample-grok-retry.png');
+    const pendingMuse=normalizeMuseUsage({schemaVersion:1,allowance:null,reason:'server_sent_no_usage'});
+    const museWait=await fixture({...allFive,muse:{data:pendingMuse,refreshing:false,error:null}});
+    checks.museFirstUse=museWait.text.includes('利用枠の反映待ち')&&!museWait.text.includes('Museにログイン')
+      &&!museWait.text.includes('未契約')&&!museWait.museNumbers.length&&!museWait.overflow;
+    await capture('sample-muse-wait.png');
+    const museAuth=await fixture({...allFive,signInNeeded:{muse:true},muse:{data:null,refreshing:false,error:'Sign in'}});
+    checks.museLogin=museAuth.text.includes('Museにログイン')&&!museAuth.overflow;
     const authFixture=await fixture({...allFive,grok:{data:{status:'signed-out',message:'Sign in',buckets:[]},refreshing:false,error:null}});
     checks.grokLogin=authFixture.text.includes('Grok Buildにログイン')&&!authFixture.text.includes('grok login');
     ui=await fixture(allFive);
@@ -788,7 +841,7 @@ async function verifyOnce(){
     ui,
     checks,
     successfulReads,
-    uiChecksPass:!failure&&Object.keys(checks).length===23&&Object.values(checks).every(Boolean),
+    uiChecksPass:!failure&&Object.keys(checks).length===26&&Object.values(checks).every(Boolean),
     failure
   },null,2));
   if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();
@@ -796,6 +849,9 @@ async function verifyOnce(){
 
 if(!app.requestSingleInstanceLock())app.quit();
 else{
+  lifecycle('started');
+  process.on('uncaughtExceptionMonitor',()=>lifecycle('uncaught-exception'));
+  app.on('quit',(_event,code)=>lifecycle('quit',code));
   app.on('second-instance',()=>showAndFocusWindow());
   app.whenReady().then(()=>{
     const config=getConfig();
@@ -807,6 +863,7 @@ else{
       login:{}
     };
     win=createUsageWindow(config);
+    watchRenderer(win);
     state.pinned=win.isAlwaysOnTop();
     const initialBmp=renderTrayBitmap(null,'codex');
     tray=new Tray(nativeImage.createFromBitmap(initialBmp,{width:32,height:32}));
@@ -877,6 +934,7 @@ else{
     if(quitting)return;
     event.preventDefault();
     quitting=true;
+    lifecycle('before-quit');
     clearInterval(codexTimer);
     clearInterval(agTimer);
     clearInterval(museTimer);clearInterval(grokTimer);clearTimeout(grokRetryTimer);
