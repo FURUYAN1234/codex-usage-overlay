@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.6.3
+# AI Usage / 残量（旧：Codex Usage）v1.6.4
 
 ![Five supported AI tools, illustrative weekly quotas / 主要５AIの週間枠の表示例](docs/assets/thumbnail.png)
 
@@ -58,7 +58,7 @@ Credit balances show up to two decimal places. Hover over the number for the ful
 | --- | --- | --- | --- | --- |
 | **Codex** | `codex app-server` (`account/rateLimits/read`) | Every 5 min / 5分ごと | 5h window, weekly window, reset times, credit balance | Codex Desktop or Codex CLI signed in / ログイン済みで利用可 |
 | **Antigravity** | `agy usage --json` | Every 15 min + auto-refresh on sign-in / account switch / 15分ごと＋サインイン・切替時に自動更新 | Per-model-group 5h & weekly windows (Gemini / Claude & GPT) | Google Antigravity CLI (`agy`) signed in; auto-detects sign-in/account switch via hashed `agy login --status` (or click **Refresh / 更新** for immediate update) / ログイン済みで利用可（サインイン・アカウント切替を自動検知して再取得。即時反映したい場合は「更新」ボタンも使用可） |
-| **Claude** | Official Claude Code CLI `statusLine` (`rate_limits`, local cache only) | Live when using Claude Code CLI / ターミナル版 Claude Code CLI 稼働時に連動 | 5h window, weekly window, reset times | Requires terminal **Claude Code CLI v2.1.80+** on a Claude paid plan (`Pro / Max / Ultra`) with `statusLine` enabled. **Claude Desktop's regular chat UI alone does not invoke `statusLine`, and AI Usage does not open browser login or read credentials.** / ターミナル版 **Claude Code CLI（v2.1.80 以上）**＋Claude有料プラン向け（認証情報不使用・API送信なし・既存`statusLine`保護。**Claude デスクトップアプリの通常チャットだけでは更新されません**） |
+| **Claude** | Official Claude Code CLI `statusLine` (`rate_limits`, local cache only) | Live when using Claude Code CLI / ターミナル版 Claude Code CLI 稼働時に連動 | 5h window, weekly window, reset times | Requires terminal **Claude Code CLI v2.1.80+** on a Claude paid plan (`Pro / Max / Ultra`) with `statusLine` enabled. **Claude Desktop's regular chat UI alone does not invoke `statusLine`, and AI Usage does not open browser login or read credentials.** / ターミナル版 **Claude Code CLI（v2.1.80 以上）**＋Claude有料プラン向け（認証ファイルの読み取りなし・通常は残量の参照のみ・既存`statusLine`保護。**Claude デスクトップアプリの通常チャットだけでは更新されません**） |
 | **Muse Code** | `muse usage --json` (Windows / WSL Ubuntu) | Every 10 min / 10分ごと | 5h window, weekly window, reset times | Requires Muse Code plan (auto-collapses if unsubscribed). **Meta's consumer Muse desktop app subscription is separate and currently has no public API/CLI to read remaining quota.** / Muse Code専用プラン向け（未契約時は自動折りたたみ。Museデスクトップ版のサブスク残量取得手段は現在未提供） |
 | **Grok Build** | `grok usage --json` | Every 5 min and after login / 5分ごと・認証後 | Remaining plan allowance and next reset / 契約枠の残りと次のリセット | Official Grok CLI in the standard location / 公式CLIを標準の場所に導入 |
 
@@ -107,6 +107,16 @@ Anthropic 公式の認証規定に準拠するため、AI Usage は Claude の�
 すぐに確認したいときは、Museカードの「残量を復旧」を押します。残量を再照会し、まだ空の場合だけ確認画面が開きます。「1回送信」を選ぶと、空の作業場所から「OKとだけ返して」を送るため契約枠を使います。表示が遅れていても自動再送しません。認証切れの場合はカードのログイン操作を使います。
 
 **Awaiting usage** means Muse has not returned usage data. Automatic checks and Refresh only read usage. Recover usage checks again, then asks before sending one fixed prompt in an empty workspace. This consumes your Muse Code allowance. No prompt is sent on cancellation or if usage is already available. There is no automatic resend.
+
+## Recover usage / 残量を復旧
+
+Expand the affected card. The recovery button disappears when the reading is current. Regular Refresh and scheduled checks never send prompts. / 対象カードを開きます。最新の残量が届くと復旧ボタンは消えます。通常の「更新」と定期照会でプロンプトは送信しません。
+
+- **Network / 通信障害** — Retry just that service. If a sign-in is still needed after a second check, the sign-in button opens the official flow. / そのサービスだけ再照会します。ログイン案内のボタンでは、再確認後も認証が必要なときに公式の手順を開きます。
+- **Muse Code** — Missing usage can be refreshed by one confirmed turn. / 反映待ちのときだけ、確認後に1回の利用で再取得できます。
+- **Claude Code** — A managed status line with no data or a reset that has passed can be refreshed with one confirmed turn on a supported subscription. / 初回待ちやリセット後は、対応する契約とアプリ管理の連携を確認してから1回送信できます。別日の前回値には日付が付きます。
+- **Confirmation / 送信前の確認** — Only “Send once” sends “OKとだけ返して” using your allowance. A terminal may ask you to trust the empty Claude recovery folder. Check the folder before accepting. Claude may keep session history. Do not send again while waiting. / 「1回送信」を選んだときだけ契約枠で「OKとだけ返して」を送ります。Claudeの端末で専用フォルダーの信頼確認が出たら、場所と中身を確認してください。履歴が残る場合があります。反映待ちの間は再送しないでください。
+- **Custom setup / 独自設定** — Existing custom status lines are preserved. Follow the setup guide or use the CLI manually if verification fails. / 独自の連携は上書きしません。契約や設定を確認できないときは画面の案内に従い、通常のCLIで更新してください。
 
 ## Missing information / 取得できない情報
 
@@ -158,13 +168,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.6.3-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.6.4-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.6.4 (2026-12-29)** — Recover individual providers and identify expired Claude readings. / 各サービスの復旧操作とClaudeの期限切れ表示を追加しました。
 - **v1.6.3 (2026-12-29)** — Add optional Muse Code recovery for a missing usage window. / Museが反映待ちのときに、確認後に1回だけ利用して再取得する操作を追加しました。
 - **v1.6.2 (2026-12-28)** — Enable automatic installation at startup when no preference is saved. / 設定が未保存の場合は起動時の自動適用を有効にしました。
 - **v1.6.1 (2026-12-28)** — Show names and all usage windows in mini mode, preserving fractional percentages. / 小型表示でサービス名と各枠の残量を表示し、99.9%が100%になる丸めを修正。

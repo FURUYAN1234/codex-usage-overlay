@@ -1,4 +1,4 @@
-# AI Usage v1.6.3 · Technical guide / 技術解説
+# AI Usage v1.6.4 · Technical guide / 技術解説
 
 ## What “remaining” measures / 残り枠の定義
 
@@ -22,9 +22,15 @@ A failed read preserves available prior readings with their original times. A Gr
 
 When the CLI reports server_sent_no_usage, the card shows Awaiting usage and retries once after 20 seconds. A timed-out WSL probe is distinct from a missing command. / 初回の利用枠が返らない場合は「反映待ち」と表示し、20秒後に一度だけ再試行します。WSLの応答遅延とCLI未導入を区別します。
 
-Recover usage is available only for server_sent_no_usage. It checks usage before and after confirmation, allows one model turn and never retries the prompt. / 「残量を復旧」は反映待ち専用です。確認の前後に残量を照会し、必要なときだけ契約枠を使います。Windowsのmuse.exeとWSL Ubuntuに対応します。APIキーの優先指定がある環境では送信せず、結果が不明なときも自動再送しません。
+The optional Muse turn requires server_sent_no_usage. It checks usage before and after confirmation, allows one model turn and never retries the prompt. / Museの1回送信は反映待ち専用です。確認の前後に残量を照会し、必要なときだけ契約枠を使います。Windowsのmuse.exeとWSL Ubuntuに対応します。APIキーの優先指定がある環境では送信せず、結果が不明なときも自動再送しません。
 
 A renderer failure triggers a reload with a 30-second guard against repeated failures. The local lifecycle log omits account data and command output. / 表示プロセスが停止すると再読み込みを試み、30秒以内の連続復旧を抑制します。ローカルの起動・終了ログにはアカウントやコマンド出力を含めません。
+
+## Recovery checks / 復旧時の判定
+
+Only a provider id crosses the recovery IPC boundary. The main process rechecks that provider and rejects healthy or busy cards. Network retries are read-only. Login recovery uses the existing official CLI login. / 復旧ボタンからは対象の識別子だけを渡し、正常時と処理中の操作は受け付けません。通信障害では残量を再照会し、認証が必要なら既存の公式ログインを使います。
+
+For Claude, a missing first result or an expired window enables the optional turn. The app checks the managed helper and the first-party Pro, Max or Ultra account before and after confirmation. The Windows CLI runs interactively with tools disabled. Only a new statusLine reading confirms recovery. / Claudeでは初回待ちか期限切れのときに1回送信を案内します。確認の前後に連携ヘルパーと公式契約を照合し、空の専用フォルダーからツールを無効にした対話端末を開きます。端末起動後、実際の残量通知を待ちます。独自設定の上書きや自動再送はしません。
 
 ## Portable updates / Windows版の更新
 

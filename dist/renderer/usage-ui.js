@@ -290,8 +290,9 @@ function formatSliceStatus(id,slice){
   if(!slice.data)return slice.error?'Unavailable / 取得不可':'';
   const date=new Date(slice.data.updatedAt);
   if(id==='claude'){
-    const fresh=Date.now()-date.getTime()<=1800000;
-    return `${fresh?'statusLine':'Last session / 前回'} · ${updateTime.format(date)}`;
+    const fresh=Date.now()-date.getTime()<=1800000&&state.recovery?.claude!=='claude';
+    const stamp=(date.toDateString()===new Date().toDateString()?'':(date.getMonth()+1)+'/'+date.getDate()+' ')+updateTime.format(date);
+    return (fresh?'statusLine':'Last session / 前回')+' · '+stamp;
   }
   const maxAge=id==='codex'?600000:1200000;
   const stale=slice.error||Date.now()-date.getTime()>maxAge;
@@ -358,23 +359,26 @@ function renderProviderSection(id,index,total){
   bucketsEl.id=id==='codex'?'buckets':`${id}-buckets`;
   renderBuckets(bucketsEl,slice.data,slice.refreshing,{id,title:meta.fallbackTitle,primary:null,secondary:null},id==='antigravity'&&Boolean(slice.data));
   body.append(bucketsEl);
-  if(id==='muse'&&slice.data?.status==='pending'&&slice.data.reason==='server_sent_no_usage'
-      &&!slice.error&&!state.ui?.login?.muse?.active){
+  const kind=state.recovery?.[id];
+  if(kind&&kind!=='login'){
     const row=element('div','provider-actions');
     const retry=element('button','login-btn','残量を復旧 / Recover usage');
-    retry.id='recover-muse';
+    retry.id='recover-'+id;
     retry.type='button';
-    retry.disabled=Boolean(slice.refreshing||slice.recovering||slice.recoveryMessage);
+    const usesQuota=kind==='muse'||kind==='claude';
+    retry.disabled=Boolean(slice.refreshing||state.activeRecovery||(usesQuota&&slice.recoveryMessage));
     retry.addEventListener('click',()=>{
       retry.disabled=true;
-      window.codexUsage.recoverMuse();
+      window.codexUsage.recover(id);
     });
-    const note=element('span','login-status',slice.recoveryMessage||'確認後に1回だけ利用枠を使用 / Uses quota after confirmation');
+    const hint=usesQuota?'確認後に1回だけ利用枠を使用 / Uses quota after confirmation'
+      :kind==='setup'?'連携設定を再確認 / Recheck statusLine'
+      :'このサービスだけ再照会 / Retry this service';
+    const note=element('span','login-status',slice.recoveryMessage||hint);
     note.setAttribute('role','status');
     row.append(retry,note);
     body.append(row);
   }
-
 
   if(id==='codex'){
     body.append(buildCreditCard(slice));
@@ -458,7 +462,7 @@ function renderProviderSection(id,index,total){
       });
       actionRow.append(copyCodeBtn,copyPathBtn);
       body.append(actionRow);
-    }else if(claudeStatus==='waiting'){
+    }else if(claudeStatus==='waiting'||(claudeStatus==='ready'&&slice.recoveryMessage&&!state.activeRecovery&&kind)){
       if(cliStatus==='outdated'||cliStatus==='missing'){
         const updBtn=element('button','login-btn','Auto-update Claude CLI & Restart / CLIを自動更新して再起動');
         updBtn.type='button';
@@ -504,7 +508,12 @@ function renderProviderSection(id,index,total){
       }else{
         const loginBtn=element('button','login-btn',`Sign in to ${meta.badge} / ${meta.badge}にログイン`);
         loginBtn.type='button';
-        loginBtn.addEventListener('click',()=>window.codexUsage.login(id));
+        if(kind==='login'){
+          loginBtn.id='recover-'+id;
+          loginBtn.textContent='残量を復旧 · '+meta.badge+'にログイン / Sign in';
+          loginBtn.disabled=Boolean(state.activeRecovery);
+        }
+        loginBtn.addEventListener('click',()=>kind==='login'?window.codexUsage.recover(id):window.codexUsage.login(id));
         actionRow.append(loginBtn);
       }
       body.append(actionRow);

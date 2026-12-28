@@ -4,7 +4,7 @@ contextBridge.exposeInMainWorld('codexUsage',{
   checkVersion(){ipcRenderer.send('usage:check-update');},
   toggleAutoInstall(){ipcRenderer.send('usage:auto-install');},
   ready(){ipcRenderer.send('usage:ready');},
-  recoverMuse(){ipcRenderer.send('usage:recover-muse');},
+  recover(id){ipcRenderer.send('usage:recover',id);},
   refresh(){ipcRenderer.send('usage:refresh');},
   pin(){ipcRenderer.send('usage:pin');},
   minimize(){ipcRenderer.send('usage:minimize');},

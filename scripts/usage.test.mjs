@@ -1051,3 +1051,80 @@ test('Muse recovery: fixed one-turn arguments, empty workspace, no shell, no uns
   await assert.rejects(sendMuseProbe({command:path.resolve('muse.cmd')},signal,capture));
   assert.equal(calls.length,2);
 });
+
+import {emptyWorkspace,recoveryKind,recoveryView,createClaudeRecovery,subscription,claudeOptions,openClaudeTurn} from '../dist/monitor/usage-recovery.js';
+const healthySlice={data:{status:'ready',buckets:[{primary:{remainingPercent:0,resetsAt:3000}}]}};
+const linked={managed:true,cli:{supported:true}};
+test('recovery: all five routes refuse healthy, loading, login in progress, and invalid IDs',()=>{
+  const s={...healthySlice,antigravity:healthySlice,grok:{data:{status:'ok'}},muse:healthySlice,claude:{data:{status:'ready',buckets:[]}}};
+  assert.deepEqual(Object.values(recoveryView(s,null).recovery),[null,null,null,null,null]);
+  for(const id of ['codex','antigravity','grok','muse','claude']){
+    const e=id==='codex'?{error:'offline'}:{[id]:{error:'offline'}};
+    assert.equal(recoveryKind(e,id),'read');
+    assert.equal(recoveryKind({...e,ui:{login:{[id]:{active:true}}}},id),null);
+    const loading={error:'offline',refreshing:true};
+    assert.equal(recoveryKind(id==='codex'?loading:{[id]:loading},id),null);
+    if(id!=='claude')assert.equal(recoveryKind({...e,signInNeeded:{[id]:true}},id),'login');
+  }
+  for(const id of [null,'constructor','__proto__','other'])assert.equal(recoveryKind(s,id),null);
+  assert.equal(recoveryKind({grok:{data:{status:'signed-out'}}},'grok'),'login');
+  assert.equal(recoveryKind({grok:{data:{status:'unknown'}}},'grok'),'read');
+  assert.equal(recoveryKind({muse:{data:{status:'unavailable'}}},'muse'),null);
+  assert.equal(recoveryKind({muse:{data:{status:'pending',reason:'server_sent_no_usage'}}},'muse'),'muse');
+});
+test('Claude recovery: only waiting or expired managed windows, never stale time alone',()=>{
+  const kind=(data)=>recoveryKind({claude:{data}},'claude',2000000);
+  assert.equal(kind({status:'waiting',integration:linked}),'claude');
+  assert.equal(kind({status:'setup_custom'}),'setup');
+  const data={status:'ready',integration:linked,buckets:[{primary:{resetsAt:3000},secondary:{resetsAt:2000}}]};
+  assert.equal(kind(data),'claude');
+  assert.equal(kind({...data,integration:{managed:false}}),'setup');
+  assert.equal(kind({...data,buckets:[{secondary:{resetsAt:null}}]}),null);
+  assert.equal(kind({...data,buckets:[{primary:{resetsAt:2001}}]}),null);
+});
+test('Claude recovery: refuse non-subscription, API keys, gateways and unknown accounts',()=>{
+  const auth={loggedIn:true,authMethod:'claude.ai',apiProvider:'firstParty',subscriptionType:'pro'};
+  assert.equal(subscription(auth,{}),true);
+  for(const diff of [{loggedIn:false},{authMethod:'apiKey'},{apiProvider:'gateway'},{subscriptionType:null}])
+    assert.equal(subscription({...auth,...diff},{}),false);
+  for(const key of ['ANTHROPIC_API_KEY','CLAUDE_CODE_USE_BEDROCK','ANTHROPIC_BASE_URL','CLAUDE_CONFIG_DIR'])
+    assert.equal(subscription(auth,{[key]:'dummy'}),false);
+});
+test('Claude recovery: cancellation, late response, changed identity and duplicate clicks',async()=>{
+  for(const mode of ['cancel','ready','late','switch','error','abort','ok']){
+    const ctrl=new AbortController();
+    let calls=0,reads=0,checks=0,asks=0,done=false;
+    const recover=createClaudeRecovery({
+      signal:ctrl.signal,eligible:()=>!done,progress:()=>{},workspace:async()=>'test-folder',
+      check:async()=>({exe:'claude.exe',args:[],identity:mode==='switch'?++checks:'test'}),
+      refresh:async()=>{reads++;done=mode==='ready'||(mode==='late'&&reads===2);},
+      confirm:async prompt=>{asks++;assert.equal(prompt,'OKとだけ返して');if(mode==='abort')ctrl.abort();return mode!=='cancel';},
+      open:async(target,cwd)=>{calls++;if(mode==='error')throw Error('uncertain');}
+    });
+    await Promise.all([recover(),recover(),recover()]);
+    assert.equal(asks,mode==='ready'?0:1);
+    assert.equal(calls,['ok','error'].includes(mode)?1:0);
+  }
+});
+test('Claude recovery: fixed command only, tools and external MCP disabled',async()=>{
+  const args=claudeOptions('C:/path with spaces/test.cjs');
+  await openClaudeTurn({exe:'claude.exe',args},'empty',new AbortController().signal,async(file,ps,o)=>{
+    assert.equal(o.cwd,'empty');assert.ok(file.endsWith('powershell.exe'));
+    assert.ok(o.env.AI_USAGE_ARGS.includes('"--tools" ""'));
+    assert.ok(o.env.AI_USAGE_ARGS.includes('--strict-mcp-config'));
+    assert.equal(o.env.AI_USAGE_ARGS.split('OKとだけ返して').length,2);
+    assert.ok(!ps.join(' ').includes('OKとだけ返して'));
+  });
+});
+
+test('Claude workspace is reused only while empty and leaves unexpected files intact',async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),'test-usage-'));
+  try{
+    const target=await emptyWorkspace(dir);
+    assert.equal(await emptyWorkspace(dir),target);
+    const file=path.join(target,'keep');
+    await writeFile(file,'mine');
+    await assert.rejects(emptyWorkspace(dir),/not empty/);
+    assert.equal(await readFile(file,'utf8'),'mine');
+  }finally{await rm(dir,{force:true,recursive:true});}
+});

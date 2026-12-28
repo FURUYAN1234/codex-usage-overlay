@@ -17,6 +17,7 @@ import {
   readAntigravityUsage,
   resolveAntigravitySessionPaths
 } from '../monitor/antigravity-usage.js';
+import {createClaudeRecovery,recoveryKind,recoveryView} from '../monitor/usage-recovery.js';
 import {createMuseRecovery} from '../monitor/muse-recovery.js';
 import {museErrorMessage,MuseUsageReadError,normalizeMuseUsage,readMuseUsage} from '../monitor/muse-usage.js';
 import {
@@ -43,6 +44,7 @@ if(process.env.CODEX_USAGE_USER_DATA_DIR){
 }
 
 let grokRetryTimer,grokLoginRevision=0;
+let expiryTimer,lastClaudeKind;
 let win,tray,codexTimer,agTimer,museTimer,grokTimer,claudeWatcher,claudeWatchDebounce,claudeUpdateController;
 let agWatcher,agWatchDebounce,agAuthPollTimer,agPostLoginTimer;
 let agAuthCheckInFlight=null,lastAgAuthFingerprint=null,lastFocusCheckAt=0;
@@ -150,7 +152,9 @@ function updateTrayAndTitle(){
 
 function publish(){
   if(win&&!win.isDestroyed()&&!win.webContents.isDestroyed()&&!win.webContents.isCrashed()){
-    win.webContents.send('usage:state',state);
+    const view=recoveryView(state,activeRecovery);
+    lastClaudeKind=view.recovery.claude;
+    win.webContents.send('usage:state',view);
   }
   updateTrayAndTitle();
 }
@@ -288,6 +292,42 @@ const recoverMuse=createMuseRecovery({
   }
 });
 
+
+let activeRecovery=null;
+const recoverClaude=createClaudeRecovery({
+  signal:controller.signal,
+  eligible:()=>!quitting&&!verifying&&state.ui.updateActivity!=='installing'&&recoveryKind(state,'claude')==='claude',
+  refresh:refreshClaude,
+  progress:message=>{
+    state.claude.recoveryMessage=message;
+    publish();
+  },
+  confirm:async prompt=>{
+    if(!win||win.isDestroyed()||verifying)return false;
+    const {response}=await dialog.showMessageBox(win,{
+      type:'question',title:'AI Usage · Claude Code',
+      message:'Claude Code の契約枠を使って残量を更新しますか？',
+      detail:'空の作業フォルダーで端末を開き、「'+prompt+'」を1回送ります。初回は端末に確認が出る場合があります。使用履歴が残ることがあります。自動再送はしません。\n\nOpen Claude Code and use your subscription for one prompt? No automatic resend.',
+      buttons:['キャンセル / Cancel','1回送信 / Send once'],defaultId:0,cancelId:0,noLink:true
+    });
+    return response===1;
+  }
+});
+async function recoverUsage(id){
+  if(activeRecovery||verifying||updateBlocked()||state.ui.updateActivity==='installing')return;
+  const kind=recoveryKind(state,id);
+  if(!kind)return;
+  activeRecovery=id;publish();
+  try{
+    if(kind==='muse')await recoverMuse();
+    else if(kind==='claude')await recoverClaude();
+    else{
+      await ({codex:refreshCodex,antigravity:refreshAntigravity,muse:refreshMuse,claude:refreshClaude,grok:refreshGrok})[id]();
+      if(!quitting&&kind==='login'&&recoveryKind(state,id)==='login')startProviderLogin(id);
+    }
+  }finally{activeRecovery=null;if(!quitting)publish();}
+}
+
 async function refreshMuse(target){
   if(inFlight.muse)return inFlight.muse;
   beginRead('muse');
@@ -359,6 +399,7 @@ async function refreshGrok(afterLogin=false,isRetry=false){
 async function refreshClaude(){
   if(inFlight.claude)return inFlight.claude;
   beginRead('claude');
+  if(activeRecovery!=='claude')state.claude.recoveryMessage='';
   state={...state,claude:{...state.claude,refreshing:true}};publish();
   inFlight.claude=(async()=>{
     try{const data=await readClaudeUsage({signal:controller.signal});successfulReads.claude++;state={...state,claude:{...state.claude,data,error:null}};}
@@ -420,7 +461,7 @@ async function handleClaudeUpdate(){
         quitting=true;
         clearInterval(codexTimer);
         clearInterval(agTimer);
-        clearInterval(museTimer);clearInterval(grokTimer);clearTimeout(grokRetryTimer);
+        clearInterval(expiryTimer);clearInterval(museTimer);clearInterval(grokTimer);clearTimeout(grokRetryTimer);
         clearTimeout(claudeWatchDebounce);
         globalShortcut.unregisterAll();
         loginManager.cancelAll();
@@ -587,7 +628,7 @@ const portable=app.isPackaged&&process.platform==='win32'&&process.arch==='x64'&
   path.basename(process.execPath)==='Codex Usage.exe'&&existsSync(path.join(installDir,'SHA256SUMS.json'));
 let updating=false;
 function updateBlocked(){
-  return quitting||state.muse.recovering||state.ui.claudeUpdate?.active||Object.values(state.ui.login||{}).some(entry=>entry?.active);
+  return quitting||Boolean(activeRecovery)||state.muse.recovering||state.ui.claudeUpdate?.active||Object.values(state.ui.login||{}).some(entry=>entry?.active);
 }
 function setAppAuto(enable){
   if(updating||!portable)return;
@@ -668,7 +709,7 @@ function startAppUpdates(){
 }
 
 function startProviderLogin(providerId){
-  if(providerId==='muse'&&state.muse.recovering)return;
+  if(state.muse.recovering||activeRecovery==='claude')return;
   if(state.ui.updateActivity==='installing')return;
   if(!['codex','antigravity','muse','grok'].includes(providerId))return;
   if(win&&!win.isDestroyed()){
@@ -754,6 +795,7 @@ async function verifyOnce(){
   verified=true;verifying=true;await mkdir(directory,{recursive:true});
   const pause=()=>new Promise(resolve=>setTimeout(resolve,140));
   const inspect=()=>win.webContents.executeJavaScript(`({
+    recoveryIds:[...document.querySelectorAll('button[id^="recover-"]')].map(b=>b.id),
     title:document.title,
     text:document.body.innerText,
     overflow:[document.documentElement,...document.querySelectorAll('main,header,footer,.quota,.mini-bar')].some(e=>!e.hidden&&e.offsetParent!==null&&e.scrollWidth>e.clientWidth),
@@ -815,7 +857,7 @@ async function verifyOnce(){
       &&museMatches(ui)&&!state.muse.error&&!state.muse.refreshing
       &&!ui.refreshDisabled&&!state.grok.refreshing&&!state.grok.error&&!state.error&&!state.antigravity.error;
     const liveState=structuredClone(state);
-    const fixture=async value=>{win.webContents.send('usage:state',value);await pause();return inspect();};
+    const fixture=async value=>{win.webContents.send('usage:state',recoveryView(value,null));await pause();return inspect();};
     const now=Date.now(),sec=Math.floor(now/1000);
     const sampleCodex=normalizeUsage({rateLimits:{
       planType:'pro',
@@ -854,6 +896,28 @@ async function verifyOnce(){
       ui:{providerOrder:[...PROVIDER_IDS],collapsed:{codex:false,antigravity:false,muse:false,claude:false,grok:false},miniMode:false}
     };
     ui=await fixture(allFive);
+    checks.noRecoveryWhenHealthy=ui.recoveryIds.length===0;
+    const expiredClaude=structuredClone(sampleClaude);
+    expiredClaude.integration.cli={status:'supported',supported:true};
+    expiredClaude.buckets[0].primary.resetsAt=sec-10;
+    const faultUi=await fixture({...allFive,error:'Connection interrupted',
+      antigravity:{...allFive.antigravity,error:'Network timeout'},
+      muse:{data:normalizeMuseUsage({schemaVersion:1,allowance:null,reason:'server_sent_no_usage'})},
+      claude:{...allFive.claude,data:expiredClaude},
+      grok:{data:{status:'unknown',message:'Timeout',buckets:[]}}});
+    checks.allRecoveryButtons=PROVIDER_IDS.every(id=>faultUi.recoveryIds.includes('recover-'+id))&&!faultUi.overflow;
+    expiredClaude.updatedAt=new Date(now-86400000).toISOString();
+    const resetUi=await fixture({...allFive,claude:{...allFive.claude,data:expiredClaude}});
+    checks.claudeRecovery=resetUi.recoveryIds.join()==='recover-claude'&&resetUi.text.includes('確認後に1回')&&resetUi.text.includes('前回 '+(new Date(now-86400000).getMonth()+1)+'/')&&!resetUi.overflow;
+    await capture('sample-claude-recovery.png');
+    const signedOut=await fixture({...allFive,error:'Sign in',signInNeeded:{codex:true,antigravity:true,muse:true},
+      antigravity:{error:'Sign in'},muse:{error:'Sign in'},grok:{data:{status:'signed-out',buckets:[]}}});
+    checks.authRecoveryRoutes=['codex','antigravity','muse','grok'].every(id=>signedOut.recoveryIds.includes('recover-'+id))
+      &&signedOut.text.includes('Codexにログイン')&&!signedOut.text.includes('確認後に1回');
+    const custom=await fixture({...allFive,claude:{data:{status:'setup_custom',integration:{hasCustom:true},buckets:[]}}});
+    checks.claudeSetupPreserved=custom.text.includes('既存設定保護')&&!custom.text.includes('確認後に1回');
+    const isolated=await fixture({...allFive,error:'Connection interrupted'});
+    checks.retryOnlyOnFailure=isolated.recoveryIds.join()==='recover-codex'&&isolated.text.includes('このサービスだけ再照会');
     const startingUi=await fixture({...allFive,grok:{...allFive.grok,refreshing:true,stage:'service-starting'}});
     checks.grokWaiting=startingUi.text.includes('サービス起動待ち')&&startingUi.text.includes('前回 ')
       &&startingUi.grokNumbers[0]==='57'&&!startingUi.text.includes('Grok Buildにログイン')&&!startingUi.overflow;
@@ -995,7 +1059,8 @@ async function verifyOnce(){
     ui,
     checks,
     successfulReads,
-    uiChecksPass:!failure&&Object.keys(checks).length===29&&Object.values(checks).every(Boolean),
+    uiChecksPass:!failure&&
+      ["liveCodexAndAg","liveGrok","liveMuse","liveLayout","versionAndManual","appUpdatesMenu","refreshResponsive","liveManualRefresh","noRecoveryWhenHealthy","allRecoveryButtons","claudeRecovery","grokWaiting","grokRetryNotice","museFirstUse","museLogin","grokLogin","grokSample","allFiveSample","collapseSample","collapseIpc","reorderIpc","miniMode","miniSample","miniAllWindows","miniPrecision","miniRestore","appMenu","pinToggle","windowMaxRestore","windowMinRestore","traySummary","errorState","authRecoveryRoutes","claudeSetupPreserved","retryOnlyOnFailure"].every(name=>checks[name]===true)&&Object.values(checks).every(Boolean),
     failure
   },null,2));
   if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();
@@ -1026,7 +1091,7 @@ else{
     tray.on('click',toggleWindowVisibility);
 
     ipcMain.on('usage:ready',event=>{if(allowed(event))publish();});
-    ipcMain.on('usage:recover-muse',event=>{if(allowed(event)&&!verifying)void recoverMuse();});
+    ipcMain.on('usage:recover',(event,id)=>{if(allowed(event)&&PROVIDER_IDS.includes(id)&&!verifying)void recoverUsage(id);});
     ipcMain.on('usage:refresh',event=>{if(allowed(event)){refreshRequests++;void refreshAll();}});
     ipcMain.on('usage:pin',event=>{if(allowed(event))togglePin();});
     ipcMain.on('usage:minimize',event=>{if(allowed(event)&&win&&!win.isDestroyed())win.minimize();});
@@ -1048,9 +1113,9 @@ else{
     });
     ipcMain.on('usage:login',(event,id)=>{if(allowed(event)&&PROVIDER_IDS.includes(id)&&id!=='claude')startProviderLogin(id);});
     ipcMain.on('usage:cancel-login',(event,id)=>{if(allowed(event)&&PROVIDER_IDS.includes(id))loginManager.cancel(id);});
-    ipcMain.on('usage:claude-setup',event=>{if(allowed(event))void handleClaudeSetup();});
-    ipcMain.on('usage:claude-remove',event=>{if(allowed(event))void handleClaudeRemove();});
-    ipcMain.on('usage:claude-update',event=>{if(allowed(event))void handleClaudeUpdate();});
+    ipcMain.on('usage:claude-setup',event=>{if(allowed(event)&&activeRecovery!=='claude')void handleClaudeSetup();});
+    ipcMain.on('usage:claude-remove',event=>{if(allowed(event)&&activeRecovery!=='claude')void handleClaudeRemove();});
+    ipcMain.on('usage:claude-update',event=>{if(allowed(event)&&activeRecovery!=='claude')void handleClaudeUpdate();});
     ipcMain.on('usage:claude-cancel-update',event=>{if(allowed(event))cancelClaudeUpdate();});
     ipcMain.on('usage:claude-open-terminal',event=>{if(allowed(event))void launchClaudeTerminal({openPath:p=>shell.openPath(p)});});
     ipcMain.on('usage:open-manual',event=>{if(allowed(event))void openManualPdf();});
@@ -1081,6 +1146,8 @@ else{
     });
     globalShortcut.register('CommandOrControl+Shift+U',toggleWindowVisibility);
 
+    // Refresh expiration UI without starting a CLI or making a request.
+    expiryTimer=setInterval(()=>{if(!verifying&&!quitting&&recoveryKind(state,'claude')!==lastClaudeKind)publish();},30000);
     codexTimer=setInterval(()=>void refreshCodex(),300000);
     grokTimer=setInterval(()=>void refreshGrok(),300000);
     museTimer=setInterval(()=>void refreshMuse(),600000);
@@ -1095,7 +1162,7 @@ else{
     lifecycle('before-quit');
     clearInterval(codexTimer);
     clearInterval(agTimer);
-    clearInterval(museTimer);clearInterval(grokTimer);clearTimeout(grokRetryTimer);
+    clearInterval(expiryTimer);clearInterval(museTimer);clearInterval(grokTimer);clearTimeout(grokRetryTimer);
     clearInterval(agAuthPollTimer);
     clearTimeout(claudeWatchDebounce);
     clearTimeout(agWatchDebounce);
