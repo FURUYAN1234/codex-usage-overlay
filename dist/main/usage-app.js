@@ -908,7 +908,8 @@ async function verifyOnce(){
     checks.allRecoveryButtons=PROVIDER_IDS.every(id=>faultUi.recoveryIds.includes('recover-'+id))&&!faultUi.overflow;
     expiredClaude.updatedAt=new Date(now-86400000).toISOString();
     const resetUi=await fixture({...allFive,claude:{...allFive.claude,data:expiredClaude}});
-    checks.claudeRecovery=resetUi.recoveryIds.join()==='recover-claude'&&resetUi.text.includes('確認後に1回')&&resetUi.text.includes('前回 '+(new Date(now-86400000).getMonth()+1)+'/')&&!resetUi.overflow;
+    const previousSession=new Date(expiredClaude.updatedAt);
+    checks.claudeRecovery=resetUi.recoveryIds.join()==='recover-claude'&&resetUi.text.includes('確認後に1回')&&resetUi.text.includes('前回 · '+(previousSession.getMonth()+1)+'/'+previousSession.getDate()+' ')&&!resetUi.overflow;
     await capture('sample-claude-recovery.png');
     const signedOut=await fixture({...allFive,error:'Sign in',signInNeeded:{codex:true,antigravity:true,muse:true},
       antigravity:{error:'Sign in'},muse:{error:'Sign in'},grok:{data:{status:'signed-out',buckets:[]}}});
