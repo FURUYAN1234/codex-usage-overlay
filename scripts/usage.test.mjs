@@ -934,3 +934,46 @@ test('A broken usage pipe fails only its own read without showing a console',asy
     }
   }
 });
+
+import {selectRelease,assetRedirect,saveVerified} from '../dist/main/app-update.js';
+import {Readable} from 'node:stream';
+import {createHash as testSha} from 'node:crypto';
+
+function testRelease(v='1.10.1'){
+  const name='CodexUsage-v'+v+'-windows-x64.zip';
+  return {tag_name:'v'+v,draft:false,prerelease:false,assets:[{
+    name,state:'uploaded',size:4,digest:'sha256:'+testSha('sha256').update('data').digest('hex'),
+    browser_download_url:'https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v'+v+'/'+name
+  }]};
+}
+test('portable update requires a newer stable numeric tag and exact asset',()=>{
+  assert.equal(selectRelease(testRelease(),'1.9.20').version,'1.10.1');
+  for(const v of ['1.10.1','2.0.0','1.11.0'])assert.equal(selectRelease(testRelease(),v),null);
+  for(const change of [{draft:true},{prerelease:true},{tag_name:'v2.0.0-beta'},{tag_name:'v01.1.1'},{assets:[]}]){
+    assert.throws(()=>selectRelease({...testRelease(),...change},'1.0.0'));
+  }
+  for(const change of [{digest:null},{size:0},{size:-1},{size:999999999},{browser_download_url:'https://example.org/test'},{state:'new'}]){
+    const r=testRelease();Object.assign(r.assets[0],change);
+    assert.throws(()=>selectRelease(r,'1.0.0'));
+  }
+  const r=testRelease();r.assets.push(r.assets[0]);assert.throws(()=>selectRelease(r,'1.0.0'));
+});
+test('update requests only follow GitHub HTTPS asset redirects',()=>{
+  assert.equal(assetRedirect('https://release-assets.githubusercontent.com/a').pathname,'/a');
+  for(const url of ['http://objects.githubusercontent.com/x','https://release-assets.githubusercontent.com.example.org','https://objects.githubusercontent.com:444/','https://user@objects.githubusercontent.com','file:///tmp/update']){
+    assert.throws(()=>assetRedirect(url));
+  }
+});
+test('update stream must match size and digest and never overwrites an existing file',async()=>{
+  const dir=await mkdtemp(path.join(tmpdir(),'usage-update-test-'));
+  try{
+    const a=selectRelease(testRelease(),'1.0.0');
+    const target=path.join(dir,'good.zip');
+    await saveVerified(Readable.from([Buffer.from('da'),Buffer.from('ta')]),target,a);
+    await assert.rejects(saveVerified(Readable.from(['data']),target,a));
+    assert.equal(await readFile(target,'utf8'),'data');
+    for(const text of ['x','fake','data2']){
+      await assert.rejects(saveVerified(Readable.from([Buffer.from(text)]),path.join(dir,text),a));
+    }
+  }finally{await rm(dir,{recursive:true,force:true});}
+});

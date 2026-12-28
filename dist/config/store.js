@@ -77,6 +77,7 @@ const defaults = {
 
 export const configStore = new Store({
     name: 'codex-usage-overlay',
+    ...(process.env.CODEX_USAGE_USER_DATA_DIR ? { cwd: process.env.CODEX_USAGE_USER_DATA_DIR } : {}),
     defaults
 });
 

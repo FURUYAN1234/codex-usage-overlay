@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.5.5
+# AI Usage / 残量（旧：Codex Usage）v1.6.0
 
 ![Five supported AI tools, illustrative weekly quotas / 主要５AIの週間枠の表示例](docs/assets/thumbnail.png)
 
@@ -19,6 +19,20 @@ See the percentage remaining, the next reset and the last successful check for e
 [**Download for Windows x64 / Windows版をダウンロード**](https://github.com/FURUYAN1234/codex-usage-overlay/releases/latest) · [Download source ZIP for Windows / Windows用ソースZIPを取得](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub repository / GitHubリポジトリ](https://github.com/FURUYAN1234/codex-usage-overlay) · [Detailed Manual PDF / 詳細マニュアルPDF](docs/AI_Usage_Manual_JA.pdf)
 
 A small Windows overlay for Codex, Antigravity, Muse Code, Claude Code, and Grok Build usage limits, reset times, and Codex credit balances. Supports collapsible cards, provider reordering, a graphical dark HUD mini mode, dynamic tray percentage icons, and auto-fit window height. The window and system tray show English and Japanese together. / Codex・Antigravity・Muse Code・Claude Code・Grok Buildの利用枠の残り、リセット予定時刻、Codexのクレジット残高を小さなWindowsウィンドウでまとめて確認できます。サービス別の折りたたみ・並び替え・グラフィカルな小型HUDバー・トレイ％アイコン・自動高さフィットに対応し、ウィンドウとトレイは英日併記です。
+
+## Updating the app / アプリの更新
+
+**v1.5.5以前をお使いの場合**　「設定」から旧版を終了し、[Windows版の配布ページ](https://github.com/FURUYAN1234/codex-usage-overlay/releases/latest)で最新版のZIPを取得します。空の専用フォルダーにすべて展開し、Codex Usage.exe を開きます。ショートカットは新しい展開先に合わせてください。この切り替えは一度だけです。
+
+| 操作 | 動作 |
+| --- | --- |
+| 起動する | Windows x64配布版がGitHubの正式版を確認します。新版があれば「更新して再起動」か「後で」を選べます。 |
+| 設定 → アプリの更新を確認 | 起動後も手動で確認できます。下部の「更新」は各AIの残量を取り直すボタンです。 |
+| 設定 → アプリ更新を自動適用 | 初期設定はOFF。ONにすると次の起動時から新版を確認し、新版があれば自動でダウンロードして再起動します。いつでもOFFに戻せます。 |
+
+更新には展開先とその親フォルダーへの書き込みが必要です。追加ファイルや書き換えがある場合は更新を見送ります。設定は別の場所に保存されます。アプリのフォルダーに個人ファイルを置かないでください。接続できない場合は現在の版を使用できます。入れ替え後に起動を確認できなければ旧版への復元を試みます。
+
+**For v1.5.5 and earlier**, quit the old app and extract the latest Windows x64 ZIP into a new, dedicated folder once. Update your shortcuts. Starting with v1.6.0, the packaged app checks GitHub for stable releases at startup. Choose **Update** to verify and restart, or **Later** to keep working. Under **Settings**, check manually or enable **Auto-install** (off by default). The bottom Refresh button only updates usage. Keep the app folder unmodified and its parent writable. The updater attempts to restore the old version if the new window cannot start.
 
 ## Screenshots / 画面
 
@@ -116,6 +130,8 @@ Create a shortcut to `Codex Usage.exe`, press Win+R, open `shell:startup`, and p
 
 ## Data handling / データの扱い
 
+The packaged app requests public release metadata and selected update files from GitHub without sending account details or usage readings. / Windows配布版は更新確認のためGitHubに接続します。AIのアカウント情報・残量・ログイン情報は更新要求に含めません。
+
 If the display process stops, the app attempts to reload it. A small local lifecycle log records event times, version, process ID and exit categories. / 表示処理が異常終了すると、画面の再読み込みを試みます。起動や終了の時刻・版・プロセス番号・終了区分は端末内の小さなログに記録します。画面が見えない場合はトレイから再表示し、アイコンもなければアプリを起動し直してください。
 
 The app reads usage metadata strictly in read-only mode: Codex `app-server` (`account/rateLimits/read`), Antigravity (`agy usage --json`), Muse Code (`muse usage --json`), Grok Build (`grok usage --json`), and Claude Code's official `statusLine` `rate_limits` via a local cache file (`%LOCALAPPDATA%\codex-usage-overlay\claude-rate-limits.json`). AI Usage never reads `~/.claude/.credentials.json` and never calls Anthropic APIs directly; existing custom `statusLine` settings in `~/.claude/settings.json` are never overwritten. Only normalized remaining percentages, reset times, plan tier labels, and Codex credit balances pass to the renderer; credentials, OAuth tokens, conversation logs, and raw backend errors are never exposed. / 各サービスの残量は読み取り専用でのみ取得します（Codex `account/rateLimits/read`、Antigravity `agy usage --json`、Muse Code `muse usage --json`、Grok Build `grok usage --json`、Claude Code 公式 `statusLine` の `rate_limits` ローカルキャッシュ）。Claude の認証ファイル（`~/.claude/.credentials.json`）の読み込みや Anthropic API への直接送信は一切行わず、`~/.claude/settings.json` に既存の独自 `statusLine` がある場合も上書きしません。整形済みの残り％・リセット時刻・プラン名・Codexクレジット残高だけを画面へ渡し、認証情報・トークン・会話ログ・生のエラー文面は一切画面へ渡しません。
@@ -136,13 +152,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.5.5-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.6.0-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.6.0 (2026-12-28)** — Stable release checks at startup, optional automatic installation and rollback for portable Windows packages. / 起動時の新版確認、選択式の自動適用、起動失敗時の復元処理を追加しました。
 - **v1.5.5 (2026-12-28)** — Distinguishes missing first-use data from expired sign-in, handles delayed helpers and tries to restore the window after a renderer failure. / Muse Codeの初回反映待ちと認証切れを区別し、取得処理の遅延時の案内と画面の復帰処理を改善しました。
 - **v1.5.4 (2026-12-28)** — Grok Build now shows service startup delays and retries each failed refresh once on temporary errors. / Grok Buildのサービス起動待ちを表示し、手動・自動更新のたびに一時エラーを1回再試行します。
 - **v1.5.3 (2026-12-28)** — Clarified what to do after a failed retry and removed an inaccessible developer link. / 再試行が失敗したときの案内を修正し、一般公開されていない開発者向けリンクを外しました。

@@ -54,6 +54,9 @@ def build():
                               "assets/guide-architecture.png", "assets/guide-claude-statusline.png",
                               "assets/guide-operations.png", "assets/manual-pdf-button.png"}})
     require_runtime(files)
+    for document in ("README.md", "docs/technical-guide.md"):
+        if f"v{version}" not in files[document].read_text(encoding="utf-8").splitlines()[0]:
+            raise ValueError(f"Version mismatch in {document}")
     manifest = {"version": version, "platform": PLATFORM, "files": inventory(files)}
     archive_path = output / f"CodexUsage-v{version}-{PLATFORM}.zip"
     with ZipFile(archive_path, "w", compression=ZIP_DEFLATED, compresslevel=5) as archive:

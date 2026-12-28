@@ -180,3 +180,8 @@ body.mini-mode #full-header,body.mini-mode #full-main,body.mini-mode #full-foote
 #app-version{display:block;color:#536780;font-size:10px;line-height:1.2;font-weight:500}
 @media(max-width:495px){.window-actions{gap:2px}.window-actions button:not(.win-ctrl){padding-inline:5px}.window-actions .win-ctrl{width:26px}.titlebar{padding-inline:7px}.title-left{gap:4px}h1{font-size:13px}}
 @media(max-width:450px){.title-left .brand{display:none}}
+
+.menu-popover{max-height:calc(100vh - 56px);overflow-y:auto}
+.menu-item[hidden]{display:none}
+.menu-item:disabled{color:#64748b;cursor:default}
+.menu-item[aria-checked="true"]{background:#e7f6ef;color:#056643;font-weight:600}

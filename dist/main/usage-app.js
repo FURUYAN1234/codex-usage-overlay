@@ -1,5 +1,6 @@
 import {readGrokUsage,normalizeGrokUsage,grokRefreshResult,GROK_TIMEOUT_MS,GROK_STARTUP_TIMEOUT_MS,GROK_RETRY_MS} from '../monitor/grok-usage.js';
-import {app,clipboard,ipcMain,Menu,nativeImage,shell,Tray,globalShortcut} from 'electron';
+import {findUpdate,prepareUpdate,acknowledgeUpdate,releases} from './app-update.js';
+import {app,dialog,clipboard,ipcMain,Menu,nativeImage,shell,Tray,globalShortcut} from 'electron';
 import {spawn} from 'node:child_process';
 import {appendFileSync,existsSync,renameSync,statSync} from 'node:fs';
 import {access,writeFile,mkdir} from 'node:fs/promises';
@@ -378,6 +379,7 @@ async function handleClaudeRemove(){
 }
 
 async function handleClaudeUpdate(){
+  if(state.ui.updateActivity==='installing')return;
   if(claudeUpdateController)return;
   claudeUpdateController=new AbortController();
   state={...state,claude:{...state.claude,error:null},ui:{...state.ui,claudeUpdate:{active:true,phase:'updating'}}};
@@ -554,7 +556,96 @@ async function openManualPdf(){
   return false;
 }
 
+const appVersion=app.getVersion();
+const installDir=path.dirname(process.execPath);
+const updateMarker=process.argv.find(a=>a.startsWith('--ai-usage-updated='))?.split('=')[1];
+const rollback=process.argv.includes('--ai-usage-rollback');
+const portable=app.isPackaged&&process.platform==='win32'&&process.arch==='x64'&&
+  path.basename(process.execPath)==='Codex Usage.exe'&&existsSync(path.join(installDir,'SHA256SUMS.json'));
+let updating=false;
+function updateBlocked(){
+  return quitting||state.ui.claudeUpdate?.active||Object.values(state.ui.login||{}).some(entry=>entry?.active);
+}
+function setAppAuto(enable){
+  if(updating||!portable)return;
+  updateConfig({autoInstallUpdates:enable});
+  state.ui.autoInstall=enable;
+  publish();
+  rebuildTray();
+}
+function updateNotice(message,detail,type='info'){
+  return dialog.showMessageBox(win,{type,title:'AI Usage v'+appVersion,message,detail,buttons:['OK']});
+}
+async function checkAppUpdate(manual=false){
+  if(updating||quitting||process.env.CODEX_USAGE_VERIFY_DIR)return;
+  if(!portable){
+    if(manual)void shell.openExternal(releases);
+    return;
+  }
+  updating=true;
+  let phase='checking',committed=false;
+  const busy=value=>{state.ui.updateActivity=value;publish();};
+  busy(phase);
+  try{
+    const asset=await findUpdate(appVersion);
+    if(quitting)return;
+    if(!asset){
+      if(manual)await updateNotice('最新版です / Up to date','AI Usage v'+appVersion);
+      return;
+    }
+    if(updateBlocked()){
+      if(manual)await updateNotice('処理中です / Busy','認証やClaudeの更新が終わったら、もう一度お試しください。');
+      return;
+    }
+    if(manual||!state.ui.autoInstall){
+      const choice=await dialog.showMessageBox(win,{
+        type:'info',title:'AI Usage',message:'AI Usage v'+asset.version+' を利用できます',
+        detail:'v'+appVersion+' → v'+asset.version+'  ·  '+Math.ceil(asset.size/1048576)+' MB\n公式GitHubからWindows版を取得し、整合性を確認して再起動します。設定は引き継がれます。\nDownload, verify and restart with your settings.',
+        buttons:['更新して再起動 / Update','後で / Later'],cancelId:1,defaultId:0,
+        checkboxLabel:'次回から自動適用 / Install future updates automatically',checkboxChecked:state.ui.autoInstall
+      });
+      if(choice.response!==0||quitting)return;
+      updateConfig({autoInstallUpdates:choice.checkboxChecked});
+      state.ui.autoInstall=choice.checkboxChecked;
+      rebuildTray();
+    }
+    if(updateBlocked())return;
+    phase='installing';
+    busy(phase);
+    await prepareUpdate({install:installDir,current:appVersion,asset,canCommit:()=>!updateBlocked()});
+    committed=true;
+    lifecycle('update-restart');
+    app.quit();
+  }catch{
+    lifecycle('update-failed',phase);
+    if(!quitting&&(manual||phase==='installing')){
+      if(phase==='checking'){
+        await updateNotice('更新を確認できません / Check failed','現在の版をそのまま使えます。しばらくしてから再度お試しください。','warning');
+      }else{
+        const result=await dialog.showMessageBox(win,{type:'warning',title:'AI Usage',message:'更新を見送りました / Update skipped',
+          detail:'現在の版をそのまま使えます。接続、書き込み権限、ZIPを展開したフォルダーに追加や変更がないかを確認してください。',
+          buttons:['閉じる / Close','配布ページ / Releases'],cancelId:0});
+        if(result.response===1)void shell.openExternal(releases);
+      }
+    }
+  }finally{
+    if(!committed){updating=false;if(!quitting)busy(null);}
+  }
+}
+function startAppUpdates(){
+  if(process.env.CODEX_USAGE_VERIFY_DIR||!portable)return;
+  if(rollback){
+    setAppAuto(false);
+    void updateNotice('旧版に戻しました / Restored previous version','新版の起動を確認できなかったため、自動適用をオフにしました。','warning');
+  }else if(updateMarker){
+    void acknowledgeUpdate(installDir,appVersion,updateMarker).catch(()=>lifecycle('update-ack-failed'));
+  }else{
+    setTimeout(()=>void checkAppUpdate(),3500).unref();
+  }
+}
+
 function startProviderLogin(providerId){
+  if(state.ui.updateActivity==='installing')return;
   if(!['codex','antigravity','muse','grok'].includes(providerId))return;
   if(win&&!win.isDestroyed()){
     if(state.ui.miniMode)toggleMiniMode();
@@ -576,6 +667,8 @@ function buildCommonMenuItems(){
     claudeItems.push({label:'Claude statusLine: Enable / Claude連携を設定',click:()=>void handleClaudeSetup()});
   }
   return [
+    {label:'Check for updates / アプリの更新を確認',click:()=>void checkAppUpdate(true)},
+    ...(portable?[{label:'Auto-install / アプリ更新を自動適用',type:'checkbox',checked:Boolean(state.ui.autoInstall),click:item=>setAppAuto(item.checked)}]:[]),
     {label:'Manual PDF / マニュアルPDFを開く',click:()=>void openManualPdf()},
     {
       label:'Re-sign in / 再ログイン（アカウント切替）',
@@ -678,6 +771,13 @@ async function verifyOnce(){
     checks.liveLayout=!ui.overflow&&!ui.refreshDisabled&&ui.order.join(',')==='codex,antigravity,muse,claude,grok';
 
     checks.versionAndManual=ui.text.includes('v'+app.getVersion())&&ui.text.includes('マニュアル');
+    checks.appUpdatesMenu=await win.webContents.executeJavaScript(`(()=>{
+      const menu=document.querySelector('#app-menu'),check=document.querySelector('#menu-check-version'),automatic=document.querySelector('#menu-auto-install');
+      menu.click();
+      const valid=check.getBoundingClientRect().width>0&&check.textContent.includes('アプリの更新')&&automatic.hidden!==${portable};
+      menu.click();
+      return valid;
+    })()`);
     const before={...successfulReads};
     const pressedAt=Date.now();
     await win.webContents.executeJavaScript("document.querySelector('#refresh').click()");
@@ -841,7 +941,7 @@ async function verifyOnce(){
     ui,
     checks,
     successfulReads,
-    uiChecksPass:!failure&&Object.keys(checks).length===26&&Object.values(checks).every(Boolean),
+    uiChecksPass:!failure&&Object.keys(checks).length===27&&Object.values(checks).every(Boolean),
     failure
   },null,2));
   if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();
@@ -860,7 +960,7 @@ else{
       providerOrder:normalizeProviderOrder(config.ui.providerOrder),
       collapsed:normalizeCollapsed(config.ui.collapsed),
       miniMode:Boolean(config.ui.miniMode),
-      login:{}
+      login:{},canAutoUpdate:portable,autoInstall:config.autoInstallUpdates===true
     };
     win=createUsageWindow(config);
     watchRenderer(win);
@@ -899,6 +999,8 @@ else{
     ipcMain.on('usage:claude-cancel-update',event=>{if(allowed(event))cancelClaudeUpdate();});
     ipcMain.on('usage:claude-open-terminal',event=>{if(allowed(event))void launchClaudeTerminal({openPath:p=>shell.openPath(p)});});
     ipcMain.on('usage:open-manual',event=>{if(allowed(event))void openManualPdf();});
+    ipcMain.on('usage:check-update',event=>{if(allowed(event))void checkAppUpdate(true);});
+    ipcMain.on('usage:auto-install',event=>{if(allowed(event))setAppAuto(!state.ui.autoInstall);});
     ipcMain.on('usage:quit',event=>{if(allowed(event))app.quit();});
     ipcMain.handle('usage:claude-copy',(event,kind)=>{
       if(!allowed(event))return false;
@@ -918,6 +1020,7 @@ else{
     win.on('close',event=>{if(!quitting){event.preventDefault();win.hide();}});
     win.webContents.once('did-finish-load',()=>{
       publish();
+      startAppUpdates();
       void refreshAll();
       void checkAntigravityAuthAndRefresh({forceWhenError:false});
     });

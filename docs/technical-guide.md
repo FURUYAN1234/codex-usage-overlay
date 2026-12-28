@@ -1,4 +1,4 @@
-# AI Usage v1.5.5 · Technical guide / 技術解説
+# AI Usage v1.6.0 · Technical guide / 技術解説
 
 ## What “remaining” measures / 残り枠の定義
 
@@ -19,6 +19,14 @@ A failed read preserves available prior readings with their original times. A Gr
 When the CLI reports server_sent_no_usage, the card shows Awaiting usage and retries once after 20 seconds. A timed-out WSL probe is distinct from a missing command. / 初回の利用枠が返らない場合は「反映待ち」と表示し、20秒後に一度だけ再試行します。WSLの応答遅延とCLI未導入を区別します。
 
 A renderer failure triggers a reload with a 30-second guard against repeated failures. The local lifecycle log omits account data and command output. / 表示プロセスが停止すると再読み込みを試み、30秒以内の連続復旧を抑制します。ローカルの起動・終了ログにはアカウントやコマンド出力を含めません。
+
+## Portable updates / Windows版の更新
+
+The packaged app requests public stable release metadata from the fixed GitHub repository. It compares three numeric version components, checks the published size and SHA-256 digest, and validates the extracted inventory in a sibling directory. These checks depend on the integrity of the publishing account. The binary is unsigned. No third-party update URL can be entered in the UI.
+
+Windows配布版は固定したGitHubリポジトリの正式版を確認し、版番号の3項目を数値で比較します。配布サイズとSHA-256、展開内容を照合します。署名のない配布形式のため、配布元の管理が前提です。認証中やClaude更新中は適用を見送ります。
+
+After staging, a hidden Windows PowerShell helper waits for normal shutdown, switches directories and waits for the replacement window to load. It attempts to restore the previous directory on failure. Local settings remain outside the package. / 非表示の補助処理が通常終了を待ち、版を入れ替えて画面の読み込みを確認します。失敗時は旧版への復元を試みます。設定は配布先フォルダーの外に保持します。
 
 ## Validation and boundaries / 検証方法と範囲
 

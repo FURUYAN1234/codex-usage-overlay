@@ -8,6 +8,9 @@
 !/dist/
 !/dist/main/
 !/dist/main/usage-app.js
+!/dist/main/app-update.js
+!/dist/main/hidden-update.js
+!/dist/main/apply-update.ps1
 !/dist/main/usage-window.js
 !/dist/main/usage-preload.cjs
 !/dist/main/tray-badge.js

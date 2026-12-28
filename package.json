@@ -1,6 +1,6 @@
 {
   "name": "codex-usage-overlay",
-  "version": "1.5.5",
+  "version": "1.6.0",
   "description": "Windows usage monitor for Codex, Antigravity, Muse Code, Claude Code and Grok Build",
   "author": "FURU / FURUYAN1234",
   "license": "SEE LICENSE IN LICENSE",
@@ -33,6 +33,9 @@
     },
     "files": [
       "dist/main/usage-app.js",
+      "dist/main/app-update.js",
+      "dist/main/apply-update.ps1",
+      "dist/main/hidden-update.js",
       "dist/main/usage-window.js",
       "dist/main/usage-preload.cjs",
       "dist/main/tray-badge.js",

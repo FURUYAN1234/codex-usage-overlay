@@ -79,6 +79,8 @@ $('#menu-claude-toggle')?.addEventListener('click',()=>{
   if(managed)window.codexUsage.removeClaudeStatusLine();
   else window.codexUsage.setupClaudeStatusLine();
 });
+$('#menu-check-version')?.addEventListener('click',()=>window.codexUsage.checkVersion());
+$('#menu-auto-install')?.addEventListener('click',()=>window.codexUsage.toggleAutoInstall());
 $('#menu-quit')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.quit();});
 
 window.codexUsage.onState(value=>{state=value;render();});
@@ -595,6 +597,13 @@ function render(){
   });
 
   renderMiniBar(order);
+  const check=$('#menu-check-version'),auto=$('#menu-auto-install');
+  const activity=state.ui?.updateActivity;
+  check.disabled=auto.disabled=Boolean(activity);
+  check.textContent=activity==='checking'?'新版を確認中… / Checking…':activity==='installing'?'更新を取得・検証中… / Updating…':'アプリの更新を確認 / Check for updates';
+  auto.hidden=!state.ui?.canAutoUpdate;
+  auto.setAttribute('aria-checked',String(Boolean(state.ui?.autoInstall)));
+  auto.textContent='アプリ更新を自動適用 / Auto-install '+(state.ui?.autoInstall?'ON':'OFF');
   const claudeToggle=$('#menu-claude-toggle');
   if(claudeToggle){
     const managed=Boolean(state.claude?.data?.integration?.managed);
