@@ -1,0 +1,12 @@
+/* Shared controls. Keep mode and action groups in the same order in every view. */
+.modeBar,.commonTools,.commonTool,.commonBar{display:flex;align-items:center}
+.modeBar{padding:3px;border:1px solid #2a425b;border-radius:9px;background:#0a1424;gap:2px;flex:none;-webkit-app-region:no-drag}
+.modeBar button,.commonTool{font:600 var(--tool-size,12px)/1.2 "Segoe UI","Yu Gothic UI",sans-serif;white-space:nowrap;border:1px solid transparent;background:none;color:#b3c8da;cursor:pointer;min-height:2.1em;padding:.36em .84em;border-radius:6px;justify-content:center}
+.modeBar button[aria-current]{color:#05212a;background:#66e3f3;border-color:#96f4fc;opacity:1;cursor:default}
+.modeBar button:not(:disabled):hover,.commonTool:hover{background:#223952;color:white}
+.modeBar button:focus-visible,.commonTool:focus-visible{outline:2px solid #ffda84;outline-offset:1px}
+.commonBar{width:100%;justify-content:space-between;gap:5px;background:#0f1d31;flex:none;-webkit-app-region:drag;padding:6px 12px}
+.commonTools{gap:5px;-webkit-app-region:no-drag}
+.commonTool{gap:6px;border-color:#30465f;background:#15263d;min-width:30px;height:2.55em;padding:.4em .58em}
+.commonTool[aria-pressed=true],.commonTool[aria-expanded=true]{background:#1b4155;color:#5fe8fc;border-color:#398799}
+.commonTool:disabled{cursor:wait;opacity:.52}

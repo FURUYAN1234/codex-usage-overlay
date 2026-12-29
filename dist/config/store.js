@@ -1,4 +1,19 @@
 import Store from 'electron-store';
+import {app} from 'electron';
+import path from 'node:path';
+import {existsSync} from 'node:fs';
+
+// A local preview must never claim the installed instance or edit its preferences.
+// The one-file Windows build runs in its own user profile across extractions.
+export const standalone=app.isPackaged && Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
+if(standalone && !process.env.CODEX_USAGE_USER_DATA_DIR){
+    app.setPath('userData',path.join(app.getPath('appData'),'AI Usage'));
+}
+export const previewProfile = process.argv.includes('--preview-profile') ||
+    (app.isPackaged && existsSync(path.join(path.dirname(process.execPath),'AI-Usage.preview')));
+if(previewProfile&&!process.env.CODEX_USAGE_USER_DATA_DIR){
+    app.setPath('userData',path.join(app.getPath('appData'),existsSync(path.join(path.dirname(process.execPath),'AI-Usage.next'))?'AI Usage Deluxe Preview Next':'AI Usage Deluxe Preview'));
+}
 
 export const PROVIDER_IDS = Object.freeze(['codex', 'antigravity', 'muse', 'claude', 'grok']);
 

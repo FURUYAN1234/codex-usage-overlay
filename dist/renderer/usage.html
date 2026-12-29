@@ -1,24 +1,27 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
-<title>Codex Usage / Codex 残量</title><link rel="stylesheet" href="./usage.css">
-</head><body>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Codex Usage / Codex 残量</title><link rel="stylesheet" href="./usage.css"><link rel="stylesheet" href="./deluxe/controls.css">
+<link rel="stylesheet" href="./deluxe/guide.css"><link rel="stylesheet" href="./deluxe/theme.css"></head><body>
 <header class="titlebar" id="full-header">
   <div class="title-left"><span class="brand" aria-hidden="true">AI</span><h1>AI Usage<small id="app-version"></small></h1></div>
   <div class="window-actions">
-    <button id="manual" type="button" title="Open Manual PDF / 詳細マニュアルPDFを開く">マニュアル</button>
-    <button id="mini-toggle" type="button" title="Mini compact bar / 小型モード">小型</button>
-    <button id="pin" type="button" aria-pressed="true" title="Always on top / 常に最前面表示を切替">最前面 ON</button>
-    <button id="app-menu" type="button" aria-expanded="false" aria-controls="app-menu-popover" title="Re-sign in & settings / 再ログイン・設定">設定</button>
     <span class="win-sep" aria-hidden="true"></span>
     <button id="minimize" class="win-ctrl" type="button" title="Minimize / 最小化" aria-label="Minimize / 最小化"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg></button>
     <button id="maximize" class="win-ctrl" type="button" title="Maximize / 最大化" aria-label="Maximize / 最大化"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="1.6" y="1.6" width="8.8" height="8.8" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
     <button id="hide" class="win-ctrl win-close" type="button" title="Hide to tray / トレイに収納" aria-label="Hide to tray / トレイに収納"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><line x1="2" y1="2" x2="10" y2="10" stroke="currentColor" stroke-width="1.25"/><line x1="10" y1="2" x2="2" y2="10" stroke="currentColor" stroke-width="1.25"/></svg></button>
   </div>
+  <div class="commonBar"><div id="standardModes"></div><div class="commonTools"><button id="pin"></button><button id="alarm"></button><button id="refresh"></button><button id="manual"></button><button id="app-menu" aria-controls="app-menu-popover" aria-expanded="false"></button></div></div>
 </header>
 
 <div id="app-menu-popover" class="menu-popover" hidden role="menu" aria-label="Re-sign in and settings / 再ログイン・設定">
+  <div class="menuHeading"><strong id="menuTitle"></strong><button id="menuCancel" type="button">×</button></div>
+  <div class="langRow"><span>Language</span><select id="language"><option value="ja">日本語</option><option value="en">English</option></select></div>
+  <label class="langRow"><span id="themeLabel"></span><select id="theme"></select></label>
+  <label class="langRow powerRow"><span id="powerLabel"></span><select id="sleepMode"></select></label>
+  <button type="button" class="menu-item" id="menuApply"></button>
+  <p class="googleHint" id="connectionHint"></p>
   <div class="menu-group-label">Re-sign in / 再ログイン（アカウント切替）</div>
   <button type="button" class="menu-item" role="menuitem" data-relogin="codex">Codex 再ログイン / Re-sign in</button>
   <button type="button" class="menu-item" role="menuitem" data-relogin="antigravity">Antigravity 再ログイン / Re-sign in</button>
@@ -34,13 +37,8 @@
 </div>
 
 <section id="mini-bar" class="mini-bar" hidden aria-label="Compact usage summary / 小型残量バー">
+  <div class="commonBar"><div id="miniModes"></div><div class="commonTools"><button id="mini-pin"></button><button id="mini-alarm"></button><button id="mini-refresh"></button><button id="mini-manual"></button><button id="mini-settings"></button></div></div>
   <div id="mini-chips" class="mini-chips"></div>
-  <div class="mini-actions">
-    <span class="mini-brand" lang="en">AI Usage</span>
-    <button id="mini-refresh" type="button" title="Refresh / 更新" aria-label="Refresh / 更新">↻ 更新</button>
-    <button id="mini-pin" type="button" aria-pressed="true" title="Pin / 最前面">Pin</button>
-    <button id="mini-expand" type="button" title="Expand / 展開">⤢ <span lang="ja">展開</span></button>
-  </div>
 </section>
 
 <main id="full-main">
@@ -52,6 +50,5 @@
     <p id="status" role="status">Connecting… / 接続しています…</p>
     <p class="interval">Auto: Codex/Grok 5m · Muse 10m · AG 15m · Claude statusLine / <span lang="ja">自動更新</span></p>
   </div>
-  <button id="refresh" class="refresh" type="button">Refresh / 更新</button>
 </footer>
 <script type="module" src="./usage-ui.js"></script></body></html>

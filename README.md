@@ -1,4 +1,53 @@
-# AI Usage / 残量（旧：Codex Usage）v1.6.4
+# AI Usage / 残量（旧：Codex Usage）v1.7.7
+
+## 初めて使う方へ / Quick start · 1.7.7
+
+[Windows x64 単体EXE / Standalone EXE](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.7.7/AI-Usage-1.7.7-windows-x64.exe) · [ソースZIP / Source ZIP](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub](https://github.com/FURUYAN1234/codex-usage-overlay)
+
+単体EXEは未署名です。入手元と配布ページの SHA256SUMS.txt を確認してください。単体版はデラックスで起動し、更新は新しいEXEと手動で入れ替えます。自動更新対応の従来版とは設定の保存先が異なります。
+
+The standalone EXE is unsigned. Check its source and SHA256SUMS.txt before opening. It starts in Deluxe, has separate preferences from the auto-updating installation and can be updated by replacing the EXE.
+
+1. Windows x64用の **AI-Usage-1.7.7-windows-x64.exe** を保存してダブルクリックします。初回展開に少し時間がかかります。起動バッチ、管理者権限、Node.jsの導入、音声の追加ダウンロードは不要です。設定は現在のWindowsユーザーのアプリデータに保存されます。
+   Save and double-click the Windows x64 EXE. Allow time for extraction. No batch file, administrator access, Node.js installation or separate voice download is required. Settings are stored in the current Windows account.
+2. **GoogleアカウントはAI Usageに入力しません。** Antigravityの利用枠はログイン済みのAntigravity CLIから取得します。予定はCodexに接続したGoogleカレンダーから読み取ります。Antigravityと同じGoogleアカウントを選べますが、カレンダーの利用許可は別です。接続済みなら再入力せず「更新」。未接続ならCodex側でGoogleカレンダーを接続してから「更新」を押します。
+   **Do not enter Google credentials in AI Usage.** Antigravity uses its signed-in CLI. For events, connect Google Calendar in Codex. The same Google account can be selected, with separate Calendar authorization. When already connected, just press Refresh.
+3. カレンダーの右側に今日・明日の予定を表示します。日付を選ぶとその日と翌日に切り替わり、「今日」で戻ります。時計・祝日・アラーム・タイマーはGoogle連携なしで利用できます。利用枠の取得には対象のCLIとログインが必要です。T3の履歴にはローカルのT3データ、GPUの一部の値にはNVIDIAの計測環境が必要です。
+   The agenda shows today and tomorrow, or a selected date and the next day. Choose Today to return. Clock, holidays, alarms and timers work without Calendar. Quotas require the corresponding signed-in tools. Run history uses local T3 data. Some GPU readings require NVIDIA telemetry.
+
+「設定」→ 配色は自動（Windowsに追従）・ライト・ダークから選択。「確定」で保存、×・Escで破棄します。見出しのドラッグで配置を交換し、矢印で非表示にできます。上部の「表示」でチェックして「確定」すると元に戻ります。中央にはStrataの接続状態も表示します（ローカルの8080・8082でモデル一覧を確認、生成件数には含めません）。システムの「全項目」で右側を2段に拡張し、4つのグラフとGPU・システム・ドライブ・通信の表を同時表示します。ベル → タイマーで通知音・日本語音声・文面を選択します。終了すると通知は鳴りません。
+
+In Settings choose Auto (Windows), Light or Dark. Apply saves edits. × or Esc discards edits. Drag headings to swap panels and hide with the chevrons. Restore via Panels → check → Apply. Strata shows model service availability on localhost ports 8080 and 8082. It is not counted as an active job. System → All sensors expands the right column to show four charts and four hardware tables together. Use the bell → Timer to choose sound, Japanese voice and text. Keep the app running for alerts.
+
+
+### アラームの声を選ぶ / Choosing an alarm voice
+
+ベル →「日本語音声」で内蔵のkome、またはPCにインストール済みのWindows日本語音声を選びます。komeの3サイズは同じ話者です。「声を聴く」は声だけ、下の▶は「通知音を聴く」「通知音 → 声を聴く」「声 → 通知音を聴く」のように再生内容を表示し、1回だけ再生します。試聴で予約は追加されません。アラームやタイマーごとに声を保存します。Windowsの音声データは同梱せず、追加のサービス登録は不要です。選んだ音声が使えないときは表示で通知します。
+
+Open the bell and choose Japanese voice. Use the bundled kome voice (three sizes) or one of the Japanese voices installed in Windows. Hear voice previews speech alone. The lower ▶ button displays the playback order and plays the selection once without saving. Each alarm or timer remembers its own voice. Windows voices are not bundled. If the chosen voice is unavailable, the app displays an error.
+
+## 予約と通知 / Alarms and playback
+
+時計横の次の通知は時刻と残り時間を表示します。ベルで最大24件の予約を管理できます。日付指定、日本の祝日除外、再生回数と順序、1〜30分の6段階のスヌーズに対応。「声を聴く」で入力した言葉だけを確認できます。スリープ抑止は既定でオフ。設定から予約中のみ、または起動中は表示も維持する設定を選べます。手動スリープや終了中は鳴りません。
+
+The next alert appears beside the clock. Use the bell to manage up to 24 alarms and timers. Set a date, skip Japanese holidays, choose playback order, repetition and snooze time. Hear voice previews a message. Keep awake is off by default. You can prevent idle sleep while alerts are pending or keep the display on while the app runs. Manual sleep or exiting stops alerts.
+
+## 障害の前後を調べる / Investigating a slowdown
+
+デラックスの「設定」→「診断・MCP」で「診断ログを記録」をオンにして「確定」。もう一度同じ画面を開き「時系列で見る」を押すと、直近10分の記録を確認できます。日時を選ぶとPCの現地時刻で前後5分を表示します。「変化のみ」「要確認」で絞り込めます。記録は初期状態でオフです。開始前の状況は復元できません。MCP接続は不要です。
+
+In Deluxe, open Settings → Diagnostics & MCP, enable diagnostic logging and apply. Reopen the panel and open the timeline. Inspect the last ten minutes or select a PC-local time for five minutes on either side. Filter by changes or warnings. Recording starts only after opt-in. MCP access is optional.
+
+[Stratum](https://github.com/foxn2000/stratum) を参考にしたのは、変化を時系列でたどる考え方です。AI Usage 自身がPCで取得した数値を使う独自実装です。Stratumのコードや素材は含みません。中央の「Strata」は別のローカルサービスです。
+
+Stratum inspired the idea of reviewing changes over time. AI Usage uses its own implementation and local measurements. No Stratum code or assets are included. The Strata indicator refers to a separate local service.
+
+## Deluxe mode / デラックス表示
+
+Open Deluxe from the standard window, mini bar or tray. It combines per-window quotas with token history, active T3 jobs, PC telemetry and a read-only three-month Google Calendar view. / 通常・小型・トレイから全画面に切り替え、時間枠ごとの残量、トークン履歴、T3の実行状況、PC負荷、Googleの3か月予定表を表示できます。
+
+[日英操作ガイド / Manual](docs/AI_Usage_Manual_JA_EN.pdf) · [デラックスの使い方](docs/deluxe.md)
+
 
 ![Five supported AI tools, illustrative weekly quotas / 主要５AIの週間枠の表示例](docs/assets/thumbnail.png)
 
@@ -8,19 +57,23 @@ Codex · Antigravity · Muse Code · Claude Code · **Grok Build**
 
 See the percentage remaining, the next reset and the last successful check for each service. / 残量、次のリセット予定、最後に取得できた時刻を、AIごとに確認できます。
 
-[Manual / 操作マニュアル（PDF・全7ページ）](docs/AI_Usage_Manual_JA.pdf) · [Technical guide / 技術解説](docs/technical-guide.md) · [Changelog / 更新履歴](#changelog--更新履歴)
+[Manual / 操作マニュアル（PDF・全8ページ）](docs/AI_Usage_Manual_JA_EN.pdf) · [Technical guide / 技術解説](docs/technical-guide.md) · [Changelog / 更新履歴](#changelog--更新履歴)
 
 > **Note / お知らせ**: Renamed from **Codex Usage / Codex 残量** to **AI Usage / 残量**. The GitHub repository URL (`codex-usage-overlay`) and executable filename (`Codex Usage.exe`) remain unchanged so existing links and startup shortcuts continue to work. / 複数AI対応に伴い表示名を **AI Usage / 残量** へ変更しました（既存リンク・自動起動ショートカット保護のため、リポジトリURLと実行ファイル名 `Codex Usage.exe` はそのまま維持しています）。
 
 [Illustrated guide / 個別解説](https://note.com/happy_duck780/n/n98e53f17d74a)
 
-[![AI Usage 詳細マニュアル（PDF） / Detailed User Manual PDF](docs/assets/manual-pdf-button.png)](docs/AI_Usage_Manual_JA.pdf)
+[![AI Usage 詳細マニュアル（PDF） / Detailed User Manual PDF](docs/assets/manual-pdf-button.png)](docs/AI_Usage_Manual_JA_EN.pdf)
 
-[**Download for Windows x64 / Windows版をダウンロード**](https://github.com/FURUYAN1234/codex-usage-overlay/releases/latest) · [Download source ZIP for Windows / Windows用ソースZIPを取得](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub repository / GitHubリポジトリ](https://github.com/FURUYAN1234/codex-usage-overlay) · [Detailed Manual PDF / 詳細マニュアルPDF](docs/AI_Usage_Manual_JA.pdf)
+[**Download for Windows x64 / Windows版をダウンロード**](https://github.com/FURUYAN1234/codex-usage-overlay/releases/latest) · [Download source ZIP for Windows / Windows用ソースZIPを取得](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [GitHub repository / GitHubリポジトリ](https://github.com/FURUYAN1234/codex-usage-overlay) · [Detailed Manual PDF / 詳細マニュアルPDF](docs/AI_Usage_Manual_JA_EN.pdf)
 
-A small Windows overlay for Codex, Antigravity, Muse Code, Claude Code, and Grok Build usage limits, reset times, and Codex credit balances. Supports collapsible cards, provider reordering, a graphical dark HUD mini mode, dynamic tray percentage icons, and auto-fit window height. The window and system tray show English and Japanese together. / Codex・Antigravity・Muse Code・Claude Code・Grok Buildの利用枠の残り、リセット予定時刻、Codexのクレジット残高を小さなWindowsウィンドウでまとめて確認できます。サービス別の折りたたみ・並び替え・グラフィカルな小型HUDバー・トレイ％アイコン・自動高さフィットに対応し、ウィンドウとトレイは英日併記です。
+A small Windows overlay for Codex, Antigravity, Muse Code, Claude Code, and Grok Build usage limits, reset times, and Codex credit balances. Supports collapsible cards, provider reordering, a graphical dark HUD mini mode, dynamic tray percentage icons, and auto-fit window height. Switch between Japanese and English in Settings. / Codex・Antigravity・Muse Code・Claude Code・Grok Buildの利用枠の残り、リセット予定時刻、Codexのクレジット残高を小さなWindowsウィンドウでまとめて確認できます。サービス別の折りたたみ・並び替え・グラフィカルな小型HUDバー・トレイ％アイコン・自動高さフィットに対応し、設定で日本語と英語を切り替えられます。
+
+[Third-party notices / 第三者の権利表示](docs/THIRD-PARTY-NOTICES.txt) · [kome-tts NOTICE](dist/renderer/deluxe/kome/NOTICE)
 
 ## Updating the app / アプリの更新
+
+以下はフォルダーに展開する従来版向けです。 / The following applies to folder-based installations.
 
 **v1.5.5以前をお使いの場合**　「設定」から旧版を終了し、[Windows版の配布ページ](https://github.com/FURUYAN1234/codex-usage-overlay/releases/latest)で最新版のZIPを取得します。空の専用フォルダーにすべて展開し、Codex Usage.exe を開きます。ショートカットは新しい展開先に合わせてください。この切り替えは一度だけです。
 
@@ -168,13 +221,14 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.6.4-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.7.7-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
 
 ## Changelog / 更新履歴
 
+- **v1.7.7 (2026-12-29)** — Deluxe dashboard, Calendar, optional voice alerts, hardware readings and local timeline. / デラックス表示、カレンダー、音声アラーム、PC計測、診断タイムラインを追加しました。
 - **v1.6.4 (2026-12-29)** — Recover individual providers and identify expired Claude readings. / 各サービスの復旧操作とClaudeの期限切れ表示を追加しました。
 - **v1.6.3 (2026-12-29)** — Add optional Muse Code recovery for a missing usage window. / Museが反映待ちのときに、確認後に1回だけ利用して再取得する操作を追加しました。
 - **v1.6.2 (2026-12-28)** — Enable automatic installation at startup when no preference is saved. / 設定が未保存の場合は起動時の自動適用を有効にしました。
@@ -186,7 +240,7 @@ The verifier compares the extracted files against the internal SHA-256 manifest.
 - **v1.5.2 (2026-12-28)** — Added Grok Build as the fifth service, browser sign-in, independent progress indicators, a bounded waiting time and automatic recovery for transient failures. The top bar shows the running version and a Manual button. / 5つ目のGrok Buildに対応。ブラウザー認証、各AIの進捗表示、待ち時間の上限、一時エラー時の再試行を追加しました。左上に実行中の版を表示し、「PDF」を「マニュアル」に変更しました。
 
 - **v1.4.2 (2026-12-26)**: Added automatic sign-in & account-switch detection and auto-refresh for Antigravity (and post-sign-in / window-focus recovery for Codex and Muse Code) without reading credential contents or exposing emails: watches Antigravity session path events, hashes read-only `agy login --status` output in memory to detect sign-in or account changes immediately (plus 15s polling while signed out / in error and window-focus return check), and triggers refresh even on non-zero login exit or post-browser cancel. Updated UI prompts, README, and PDF manual accordingly. / Antigravity でのサインイン完了やアカウント切替のあと手動で「更新」を押さなくても自動で残量が反映されるよう自動検知・自動再取得を追加しました（認証ファイルの中身やメールアドレスは一切読み取らず・表示せず、セッション更新監視＋読み取り専用 `agy login --status` のハッシュ変化検知＋未ログイン／エラー中15秒監視＋ウィンドウ復帰時自動チェック＋アプリ内再ログイン終了後の確実な追従再取得を実装。Codex / Muse もエラー時の復帰自動更新に対応）。画面案内・README・PDFマニュアルにも記載を反映しています。
-- **v1.4.1 (2026-12-26)**: Replaced Claude's direct OAuth credential reading and `api.anthropic.com/api/oauth/usage` polling with Claude Code CLI's official `statusLine` (`rate_limits`, v2.1.80+) local integration to comply with Anthropic's authentication and credential use policy. Removed Claude credential access, Anthropic API requests, and Claude auth intermediation completely; added a local statusLine helper, safe opt-in setup/disable controls preserving existing `statusLine`/`hooks`, one-click Claude CLI auto-update & restart, real-time file watching, in-app **設定** menu (and tray submenu) for Codex/Antigravity/Muse Code **Re-sign in / 再ログイン**, vivid **最前面 ON / OFF** indicator, standard Windows **─** (minimize) / **□** (maximize/restore) controls, a 4-page Japanese PDF manual (`docs/AI_Usage_Manual_JA.pdf`) with dedicated header **PDF** button and README button, and compliance regression tests. / Anthropic公式の認証規定に準拠するため、Claudeの認証トークン直接読み込みおよび残量APIの15分ポーリングを完全に廃止し、Claude Code CLI（v2.1.80以上）公式の`statusLine`（`rate_limits`）による完全ローカル連携へ切り替えました。認証情報アクセスとAnthropic API直接送信を削除し、既存の独自`statusLine`や`hooks`を保護する安全な連携設定／解除、ワンクリックのClaude CLI自動更新＆再起動、ローカルキャッシュのリアルタイム監視、画面右上の「設定」メニュー（およびトレイ）からのCodex/Antigravity/Muse Code再ログイン機能、一目で判別できる「最前面 ON / OFF」表示、Windows標準仕様の最小化（`─`）・最大化／復元（`□`/`❐`）ボタン、ヘッダーの「PDF」ボタン付きの4ページ詳細マニュアルPDF、規約準拠の回帰テストを追加しています。
+- **v1.4.1 (2026-12-26)**: Replaced Claude's direct OAuth credential reading and `api.anthropic.com/api/oauth/usage` polling with Claude Code CLI's official `statusLine` (`rate_limits`, v2.1.80+) local integration to comply with Anthropic's authentication and credential use policy. Removed Claude credential access, Anthropic API requests, and Claude auth intermediation completely; added a local statusLine helper, safe opt-in setup/disable controls preserving existing `statusLine`/`hooks`, one-click Claude CLI auto-update & restart, real-time file watching, in-app **設定** menu (and tray submenu) for Codex/Antigravity/Muse Code **Re-sign in / 再ログイン**, vivid **最前面 ON / OFF** indicator, standard Windows **─** (minimize) / **□** (maximize/restore) controls, a 4-page Japanese PDF manual (`docs/AI_Usage_Manual_JA_EN.pdf`) with dedicated header **PDF** button and README button, and compliance regression tests. / Anthropic公式の認証規定に準拠するため、Claudeの認証トークン直接読み込みおよび残量APIの15分ポーリングを完全に廃止し、Claude Code CLI（v2.1.80以上）公式の`statusLine`（`rate_limits`）による完全ローカル連携へ切り替えました。認証情報アクセスとAnthropic API直接送信を削除し、既存の独自`statusLine`や`hooks`を保護する安全な連携設定／解除、ワンクリックのClaude CLI自動更新＆再起動、ローカルキャッシュのリアルタイム監視、画面右上の「設定」メニュー（およびトレイ）からのCodex/Antigravity/Muse Code再ログイン機能、一目で判別できる「最前面 ON / OFF」表示、Windows標準仕様の最小化（`─`）・最大化／復元（`□`/`❐`）ボタン、ヘッダーの「PDF」ボタン付きの4ページ詳細マニュアルPDF、規約準拠の回帰テストを追加しています。
 - **v1.4.0 (2026-12-25)**: Added Muse Code (`muse usage --json`) and Claude Code (Pro/Max/Ultra OAuth usage API) monitoring alongside Codex and Antigravity; added per-provider collapse (with auto-collapse for unsubscribed Muse Code), provider reordering (`↑/↓`), graphical dark HUD Mini mode with SVG ring gauges and dual progress bars, auto-fit window height with content max-height cap, dynamic tray `%` badge icon and taskbar `%` title, and windowless browser sign-in flow. / Codex・Antigravityに加えてMuse Code（`muse usage --json`）とClaude Code（Pro/Max/Ultra 公式OAuth残量API）に対応しました。サービス別折りたたみ（Muse Code未契約時の自動折りたたみ付き）、表示順の並び替え（`↑/↓`）、SVGリングゲージと2段メーター付きのダークHUD小型モード、中身に合わせた高さ自動フィット＆上限制御、トレイの動的％アイコンとタスクバー％タイトル、黒い窓を出さないブラウザーログイン機能を追加しています。
 - **v1.3.0 (2026-12-25)**: Added Antigravity quota monitoring (`agy usage --json`) alongside Codex in a single bilingual window, with parallel independent refresh (Codex every 5 min, Antigravity every 15 min, plus manual refresh), per-provider stale-value fallback, and read-only transport safeguards. / Codexに加えてAntigravityの残量表示（`agy usage --json`）を1画面に統合しました。Codex・Grok Build（5分）とAntigravity（15分）の並列・独立更新、手動更新、片側失敗時の前回値保持、読み取り専用境界を追加しています。
 - **v1.2.0 (2026-11-05)**: Bilingual English/Japanese UI and tray labels, connection retry handling, and portable Windows ZIP with SHA-256 verification. / 英日併記UI・トレイ、通信断時の再試行、SHA-256検証付きWindows用ZIPに対応しました。
@@ -234,3 +288,25 @@ FURU-owned code is free to use under the [FURU Application Terms / FURU アプ�
 Keep quiet helper consoles in the notification area while jobs continue. / 実行中の処理を止めずに、静かな補助窓を通知領域に収納できます。
 
 [GitHub](https://github.com/FURUYAN1234/furu-terminal-tidy) · [Guide and experiment / 使い方と実験](https://note.com/happy_duck780/n/n77bd4ec04e70)
+
+## 診断・MCP / Diagnostics and MCP
+
+デラックスの「設定」上部に「コンソール表示」と「診断・MCP」があります。「表示 8/8」からも同じ8項目を選べます。設定の中で選んだ場合は、設定側も「確定」で保存します。×は取消です。
+
+- **診断ログ**は初期オフ。記録を有効にすると、デラックス表示中に15秒間隔でPC負荷、VRAM、メモリ、温度、ディスク・通信の速度、AI実行件数、残量、ローカルAIの接続状況などを保存します。取得の失敗・復帰、スリープと復帰も記録します。保存先は「保存先を開く」で確認できます。日別のJSON Lines形式で、直近7日分（UTC）を保持します。古い日付のログは次回起動・記録時に整理します。記録を止めても既存の履歴はすぐに消えません。
+- **障害時のレポート**でPCの現地時刻を入力すると前後5分、未入力なら直近10分をコピーします。履歴には予定・プロンプト・読み上げ内容・アカウント名・キーを含めません。データのない箇所は null、時刻はUnixミリ秒です。数値は直近の取得値です。障害の断定はできません。必要に応じてWindowsのイベントログと照合してください。共有前に内容を確認してください。
+- **MCP接続**も初期オフ。通常利用や記録だけなら不要です。オンにして確定し、再度「診断・MCP」を開いて接続設定をコピーします。認証キーを含むためチャットに貼らず、信頼するローカルAIクライアントのMCP設定に登録します。Streamable HTTPのURLとAuthorizationヘッダーに対応するクライアントが必要です。TCP 17643のループバックで待機します。デラックスを閉じるか許可をオフにして確定すると読み取りを停止します。アプリから外部AIへの自動送信はありません。接続先のAIが取得結果をどう扱うかは、そのクライアントの設定にも依存します。
+- ツールは現在値の \`ai_usage_status\` と記録中に限り公開する \`ai_usage_history\` です。後者には任意で \`at\` にタイムゾーン付きの日時を指定できます。例は \`2026-12-29T21:00:00+09:00\` です。アプリやPCの操作はできません。
+
+In Deluxe, open Settings → Visible panels or use Panels in the header. Apply changes in Settings to keep them. Diagnostics & MCP has independent controls, both off by default.
+
+- Recording stores only selected hardware and usage counters, availability, errors and recovery while Deluxe is open. Samples are taken every 15 seconds. Open the log folder for daily JSON Lines files covering seven UTC days. Disabling recording does not immediately erase saved history. Event titles, prompts, spoken text, accounts and keys are excluded.
+- Enter local PC time to copy a ten-minute window around an incident. Leave blank for the last ten minutes. Unix timestamps are in milliseconds. Null means unavailable. Readings can lag and gaps do not establish the cause of a crash. Review the report before sharing.
+- To enable read-only MCP, allow access, apply, reopen the dialog and copy the configuration into a trusted local client supporting Streamable HTTP and the Authorization header. It includes a private key. Never paste it into chat. The server listens on loopback port 17643 while Deluxe is open and enabled. Clients decide when to request data and how they process it. Disable access and apply to stop it. No automatic uploads.
+- \`ai_usage_status\` returns readings. \`ai_usage_history\` needs recording enabled and accepts optional ISO date-time \`at\` with a UTC offset. Neither tool controls the PC or changes settings.
+
+### 時系列で見る / Timeline
+
+「診断・MCP」→「時系列で見る」でPC負荷とAIの実行件数を並べて確認できます。「変化のみ」「要確認」で絞り込めます。空きRAM・VRAMが512 MiBを下回った時刻、応答の途切れ、24時間の失敗件数の増加などは調査の目安です。レポートとMCPにも同じ変化を含めます。10分間に64件を超える場合は直近64件を表示し、全件は保存先で確認できます。
+
+Open Diagnostics & MCP → Timeline to compare PC load and AI job counts. Changes and Review focus on events such as free RAM or VRAM below 512 MiB, lost responses or increased failure counts. Reports and MCP include the same markers. Windows with more than 64 entries show the latest 64. Open the log folder for the full record.

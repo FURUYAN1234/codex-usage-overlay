@@ -1,6 +1,6 @@
 {
   "name": "codex-usage-overlay",
-  "version": "1.6.4",
+  "version": "1.7.7",
   "description": "Windows usage monitor for Codex, Antigravity, Muse Code, Claude Code and Grok Build",
   "author": "FURU / FURUYAN1234",
   "license": "SEE LICENSE IN LICENSE",
@@ -12,7 +12,8 @@
     "start": "electron .",
     "dev": "electron .",
     "smoke": "node --test scripts/usage.test.mjs",
-    "pack": "npm run smoke && electron-builder --win --dir"
+    "pack:single": "npm run smoke && electron-builder --win --dir --config.directories.output=release-build/single-stage && node scripts/stamp-version.cjs release-build/single-stage/win-unpacked && electron-builder --win portable --x64 --prepackaged release-build/single-stage/win-unpacked --config.directories.output=release-build/standalone --config.compression=normal",
+    "pack": "npm run smoke && electron-builder --win --dir && node scripts/stamp-version.cjs"
   },
   "dependencies": {
     "chart.js": "^4.4.7",
@@ -21,7 +22,8 @@
   },
   "devDependencies": {
     "electron": "^33.4.11",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "resedit": "1.7.2"
   },
   "build": {
     "appId": "local.codex.usage-overlay",
@@ -31,6 +33,11 @@
     "directories": {
       "output": "release-build"
     },
+    "extraFiles": [
+      {"from":"LICENSE","to":"FURU-LICENSE.txt"},
+      {"from":"docs","to":"docs","filter":["AI_Usage_Manual_JA_EN.pdf","deluxe.md","THIRD-PARTY-NOTICES.txt"]},
+      {"from":"dist/renderer/deluxe/kome","to":"docs/kome-tts","filter":["LICENSE","NOTICE","LICENSE-ipadic.txt","source.json"]}
+    ],
     "files": [
       "dist/main/usage-app.js",
       "dist/main/app-update.js",
@@ -53,7 +60,10 @@
       "dist/renderer/usage.css",
       "dist/renderer/usage-ui.js",
       "LICENSE",
-      "package.json"
+      "package.json",
+      "dist/main/deluxe-*.js",
+      "dist/main/deluxe-preload.cjs",
+      "dist/renderer/deluxe/**/*"
     ],
     "win": {
       "signAndEditExecutable": false,
@@ -72,6 +82,7 @@
         }
       ]
     },
+    "portable": {"artifactName": "AI-Usage-${version}-windows-x64.exe"},
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,

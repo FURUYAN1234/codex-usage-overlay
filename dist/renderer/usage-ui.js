@@ -1,3 +1,4 @@
+import {themes,themeMode,applyTheme,googleHint,sleepOptions} from './deluxe/theme.js'
 const DEFAULT_ORDER=['codex','antigravity','muse','claude','grok'];
 const PROVIDER_META={
   codex:{badge:'Codex',name:'Codex',fallbackTitle:'Codex'},
@@ -18,29 +19,110 @@ let state={
 
 const $=selector=>document.querySelector(selector);
 const numbers=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1});
-const resetTime=new Intl.DateTimeFormat('en-GB',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-const updateTime=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
-const unavailable='Unavailable / 取得不可';
+let resetTime,updateTime
+const unavailable=()=>t('取得不可','Unavailable')
+import {t,english,bilingual,setLanguage,modeBar,tool} from './deluxe/locale.js'
+import {pcZone,validZone} from './deluxe/time.js'
+import {openAlarms} from './deluxe/alarms.js'
+import {openGuide} from './deluxe/guide.js'
+
+function localizeHeader(){
+ document.documentElement.lang=english()?'en':'ja'
+ document.title='AI Usage'
+ $('#language').value=document.documentElement.lang
+ $('#menuTitle').textContent=t('設定','Settings')
+ $('#menuCancel').title=t('キャンセル','Cancel')
+ $('#menuCancel').setAttribute('aria-label',$('#menuCancel').title)
+ $('#menuApply').textContent=t('確定','Apply')
+ $('#themeLabel').textContent=t('配色','Appearance')
+ $('#theme').replaceChildren(...themes().map(([v,label])=>new Option(label,v)))
+ $('#theme').value=themeMode()
+ $('#powerLabel').textContent=t('スリープ抑止','Keep awake')
+ $('#sleepMode').replaceChildren(...sleepOptions().map(([v,label])=>new Option(label,v)))
+ $('#sleepMode').value=localStorage.sleepMode||'off'
+ $('#connectionHint').textContent=googleHint()
+ window.codexUsage.language(document.documentElement.lang)
+ $('.langRow span').textContent=t('言語','Language')
+ $('.menu-group-label').textContent=t('再ログイン・アカウント切替','Sign in or switch accounts')
+ $('#mini-bar').setAttribute('aria-label',t('小型残量バー','Compact usage summary'))
+ $('#app-menu-popover').setAttribute('aria-label',t('設定','Settings'))
+ $('.menu-note').textContent=t('Claude のログインは Claude Code CLI から行います。','Sign in to Claude through Claude Code CLI.')
+ $('#menu-quit').textContent=t('アプリを終了','Quit AI Usage')
+ for(const el of document.querySelectorAll('[data-relogin]'))el.textContent=PROVIDER_META[el.dataset.relogin].name+t(' に再ログイン',' · Sign in')
+ for(const [id,ja,en] of [['minimize','最小化','Minimize'],['hide','トレイに収納','Hide to tray']]){
+  $('#'+id).title=t(ja,en);$('#'+id).setAttribute('aria-label',t(ja,en))
+ }
+ $('.interval').textContent=t('自動更新　Codex / Grok 5分 · Muse 10分 · AG 15分 · Claude statusLine','Auto · Codex / Grok 5m · Muse 10m · AG 15m · Claude statusLine')
+ for(const prefix of ['','mini-']){
+  for(const k of ['pin','alarm','refresh','manual','settings']){
+   const id=k==='settings'&&!prefix?'app-menu':prefix+k
+   tool($('#'+id),k,k==='settings')
+  }
+ }
+ for(const [id,active] of [['standardModes','standard'],['miniModes','mini']]){
+  const bar=$('#'+id)
+  modeBar(bar,active)
+  bar.querySelectorAll('button:not(:disabled)').forEach(b=>b.onclick=()=>{
+   closeAppMenu()
+   if(b.id.includes('deluxe'))window.codexUsage.deluxe()
+   else window.codexUsage.toggleMiniMode()
+  })
+ }
+}
+function refreshLocale(){
+ const options={timeZone:validZone(localStorage.zone)?localStorage.zone:pcZone(),hour:'2-digit',minute:'2-digit',hour12:localStorage.hour12==='true'}
+ const language=english()?'en-GB':'ja-JP'
+ updateTime=new Intl.DateTimeFormat(language,options)
+ resetTime=new Intl.DateTimeFormat(language,{...options,year:'numeric',month:'short',day:'numeric',calendar:localStorage.era==='japanese'?'japanese':'gregory'})
+ localizeHeader()
+}
+function openSettings(){
+ if(state.ui?.miniMode){
+  pendingMenu=true;window.codexUsage.toggleMiniMode();return
+ }
+ if($('#app-menu-popover').hidden)toggleAppMenu()
+ $('#language').focus()
+}
+let pendingMenu=false
+$('#menuApply').onclick=()=>{
+ localStorage.sleepMode=$('#sleepMode').value;window.codexUsage.alarms('sleepMode',localStorage.sleepMode)
+ setLanguage($('#language').value);localStorage.theme=$('#theme').value;applyTheme()
+ closeAppMenu();refreshLocale();render()
+}
+$('#menuCancel').onclick=closeAppMenu
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey&&e.code==='Comma'&&!document.querySelector('dialog[open]')){e.preventDefault();openSettings()}
+})
+window.addEventListener('storage',e=>{if(['zone','hour12','era','language'].includes(e.key)){refreshLocale();render()}})
+window.codexUsage.onSettings(openSettings)
+$('#mini-settings').onclick=e=>{e.stopPropagation();openSettings()}
+$('#mini-manual').onclick=()=>{
+ if(state.ui.miniMode){pendingGuide=true;window.codexUsage.toggleMiniMode()}
+ else openGuide()
+}
+let pendingGuide=false,pendingAlarm=false
+$('#alarm').onclick=()=>openAlarms()
+$('#mini-alarm').onclick=()=>{pendingAlarm=true;window.codexUsage.toggleMiniMode()}
+refreshLocale()
+
 
 // Disable briefly for click acknowledgement only. Each provider owns its pending read.
 function requestRefresh(){
   const normal=$('#refresh'),mini=$('#mini-refresh');
   normal.disabled=mini.disabled=true;
-  normal.textContent='Requested / 更新受付';
+  normal.title=t('更新受付','Requested');
   setTimeout(()=>{
     normal.disabled=mini.disabled=false;
-    normal.textContent='Refresh / 更新';
+    normal.title=t('更新','Refresh');
   },1200);
   window.codexUsage.refresh();
 }
 $('#refresh').addEventListener('click',requestRefresh);
-$('#manual')?.addEventListener('click',()=>window.codexUsage.openManual());
+$('#manual')?.addEventListener('click',()=>openGuide());
 $('#pin').addEventListener('click',()=>window.codexUsage.pin());
 $('#minimize')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.minimize();});
 $('#maximize')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.maximize();});
 $('#hide').addEventListener('click',()=>{closeAppMenu();window.codexUsage.hide();});
-$('#mini-toggle').addEventListener('click',()=>{closeAppMenu();window.codexUsage.toggleMiniMode();});
-$('#mini-expand').addEventListener('click',()=>window.codexUsage.toggleMiniMode());
 $('#mini-pin').addEventListener('click',()=>window.codexUsage.pin());
 $('#mini-refresh').addEventListener('click',requestRefresh);
 
@@ -55,6 +137,7 @@ function toggleAppMenu(event){
   const pop=$('#app-menu-popover'),btn=$('#app-menu');
   if(!pop||!btn)return;
   const open=pop.hidden;
+  if(open){$('#language').value=english()?'en':'ja';$('#theme').value=themeMode();$('#sleepMode').value=localStorage.sleepMode||'off'}
   pop.hidden=!open;
   btn.setAttribute('aria-expanded',String(open));
 }
@@ -83,14 +166,14 @@ $('#menu-check-version')?.addEventListener('click',()=>window.codexUsage.checkVe
 $('#menu-auto-install')?.addEventListener('click',()=>window.codexUsage.toggleAutoInstall());
 $('#menu-quit')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.quit();});
 
-window.codexUsage.onState(value=>{state=value;render();});
+window.codexUsage.onState(value=>{state=value;render();if(!state.ui.miniMode){if(pendingMenu){pendingMenu=false;openSettings()}if(pendingAlarm){pendingAlarm=false;openAlarms()}if(pendingGuide){pendingGuide=false;openGuide()}}});
 window.codexUsage.ready();
 setInterval(renderStatus,1000);
 
 function element(tag,className,text){
   const node=document.createElement(tag);
   if(className)node.className=className;
-  if(text!=null)node.textContent=text;
+  if(text!=null)node.textContent=bilingual(text);
   return node;
 }
 
@@ -109,12 +192,12 @@ function levelOf(percent){
 function quotaCard(value,pending){
   const card=element('article','quota');
   card.dataset.level=value?levelOf(value.remainingPercent):'unknown';
-  card.append(element('h2',null,value?.label||'Usage window / 利用枠'));
+  card.append(element('h2',null,value?.label||t("利用枠","Usage window")));
 
   const amount=element('p','amount');
-  amount.append(element('span','number',value?numbers.format(value.remainingPercent):pending?'Checking… / 確認中…':unavailable));
+  amount.append(element('span','number',value?numbers.format(value.remainingPercent):pending?t("確認中…","Checking…"):unavailable()));
   if(value)amount.append(element('span','unit','%'));
-  const remaining=value?'Remaining / 残り':pending?'Fetching usage / 取得中':'No usage data / 残量データなし';
+  const remaining=value?t("残り","Remaining"):pending?t("取得中","Fetching usage"):t("残量データなし","No usage data");
   card.append(amount,element('p','remaining',remaining));
 
   const track=element('div','track'),fill=element('div','fill');
@@ -126,9 +209,9 @@ function quotaCard(value,pending){
   if(value?.resetsAt){
     const date=new Date(value.resetsAt*1000);
     reset.textContent=date.getTime()<=Date.now()
-      ? 'Reset passed, awaiting refresh / リセット時刻経過、更新待ち'
-      : `Reset / リセット ${resetTime.format(date)}`;
-  }else reset.textContent='Reset time unavailable / リセット時刻は取得不可';
+      ? t("リセット時刻経過、更新待ち","Reset passed, awaiting refresh")
+      : t('リセット ','Reset ')+resetTime.format(date);
+  }else reset.textContent=t("リセット時刻は取得不可","Reset time unavailable");
   card.append(reset);
   return card;
 }
@@ -141,7 +224,7 @@ function buildClaudeGuide(data){
   const configured=status==='waiting'||data?.integration?.managed;
 
   box.append(element('p','claude-guide-lead',
-    '前提: Claude 有料プラン（Pro/Max/Ultra）＋ターミナル版 Claude Code CLI（v2.1.80+）。規約準拠のため本アプリから認証情報参照やブラウザー認証は行いません（デスクトップ版の通常チャット単体は対象外）。 / Requires Claude paid plan + terminal Claude Code CLI (v2.1.80+). No credentials read or browser login here.'
+    t("前提: Claude 有料プラン（Pro/Max/Ultra）＋ターミナル版 Claude Code CLI（v2.1.80+）。規約準拠のため本アプリから認証情報参照やブラウザー認証は行いません（デスクトップ版の通常チャット単体は対象外）。","Requires Claude paid plan + terminal Claude Code CLI (v2.1.80+). No credentials read or browser login here.")
   ));
 
   const list=element('ol','claude-steps');
@@ -152,9 +235,9 @@ function buildClaudeGuide(data){
   };
 
   if(status==='setup_custom'){
-    addStep(1,true,false,'既存の statusLine 設定を保護しています / Existing custom statusLine preserved');
-    addStep(2,false,true,'既存スクリプトから rate_limits JSON をローカル保存（下のボタンでコード／保存先をコピー） / Save rate_limits JSON from your script');
-    addStep(3,false,false,'Claude Code CLI（有料プランでログイン済み・v2.1.80+）で1回送信すると自動反映 / Send 1 turn in signed-in Claude Code CLI');
+    addStep(1,true,false,t("既存の statusLine 設定を保護しています","Existing custom statusLine preserved"));
+    addStep(2,false,true,t("既存スクリプトから rate_limits JSON をローカル保存（下のボタンでコード／保存先をコピー）","Save rate_limits JSON from your script"));
+    addStep(3,false,false,t("Claude Code CLI（有料プランでログイン済み・v2.1.80+）で1回送信すると自動反映","Send 1 turn in signed-in Claude Code CLI"));
   }else{
     const step1Done=configured&&cliOk;
     addStep(
@@ -162,20 +245,20 @@ function buildClaudeGuide(data){
       step1Done,
       !step1Done,
       cliOk
-        ? '下の「連携を設定」を押して公式 statusLine を有効化 / Click Enable statusLine below'
-        : '下の「CLIを自動更新して再起動」を押して Claude Code CLI を v2.1.80+ へ更新＆連携設定 / Click Auto-update Claude CLI & Restart below'
+        ? t("下の「連携を設定」を押して公式 statusLine を有効化","Click Enable statusLine below")
+        : t("下の「CLIを自動更新して再起動」を押して Claude Code CLI を v2.1.80+ へ更新＆連携設定","Click Auto-update Claude CLI & Restart below")
     );
     addStep(
       2,
       false,
       step1Done,
-      '「ターミナルで Claude Code を起動」を押す（未ログインの場合は、開いた Claude Code 側の案内に従って有料プランでログイン） / Click Open Claude Code (sign in to your Claude paid plan inside Claude Code if prompted)'
+      t("「ターミナルで Claude Code を起動」を押す（未ログインの場合は、開いた Claude Code 側の案内に従って有料プランでログイン）","Click Open Claude Code (sign in to your Claude paid plan inside Claude Code if prompted)")
     );
     addStep(
       3,
       false,
       step1Done,
-      '初回のみ「↓キー → Enter（Yes, I trust this folder）」を選び、「hi」等と一言送信 → 返答が出た瞬間に 5時間枠・週間枠％が自動反映！ / Choose "Yes, I trust this folder" (first time), send "hi" -> quotas appear automatically!'
+      t("初回のみ「↓キー → Enter（Yes, I trust this folder）」を選び、「hi」等と一言送信 → 返答が出た瞬間に 5時間枠・週間枠％が自動反映！","Choose \"Yes, I trust this folder\" (first time), send \"hi\" -> quotas appear automatically!")
     );
   }
   box.append(list);
@@ -186,7 +269,7 @@ function buildClaudeGuide(data){
     ));
   }else if(cli?.status==='missing'){
     box.append(element('p','claude-step-warn',
-      '⚠ ターミナル版 claude CLI が見つかりません（v2.1.80 以上が必要）。下のボタンで自動導入できます。 / Terminal claude CLI not found (needs v2.1.80+).'
+      t("⚠ ターミナル版 claude CLI が見つかりません（v2.1.80 以上が必要）。下のボタンで自動導入できます。","Terminal claude CLI not found (needs v2.1.80+).")
     ));
   }
   return box;
@@ -203,7 +286,7 @@ function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=
     return;
   }
   if(['unavailable','missing','signed-out','unknown','pending'].includes(data?.status)){
-    container.append(element('p','notice-box',data.message||unavailable));
+    container.append(element('p','notice-box',data.message||unavailable()));
     return;
   }
   const items=data?.buckets?.length?data.buckets:[fallbackBucket];
@@ -218,7 +301,7 @@ function renderBuckets(container,data,refreshing,fallbackBucket,alwaysShowTitle=
     grid.classList.toggle('single',windows.length<2);
     section.append(grid);
     if(data&&windows.length<2&&fallbackBucket.id!=='grok'){
-      section.append(element('p','availability','Other usage windows are unavailable. / その他の利用枠の情報は提供されていません。'));
+      section.append(element('p','availability',t("その他の利用枠の情報は提供されていません。","Other usage windows are unavailable.")));
     }
     container.append(section);
   }
@@ -232,7 +315,7 @@ function formatBalance(balance){
 function buildCreditCard(slice){
   const card=element('section','credit-card');
   card.setAttribute('aria-labelledby','credit-heading');
-  const h2=element('h2',null,'Credit balance / クレジット残高');
+  const h2=element('h2',null,t("クレジット残高","Credit balance"));
   h2.id='credit-heading';
 
   const value=element('p','credit-value');
@@ -244,14 +327,14 @@ function buildCreditCard(slice){
   if(credit?.kind==='balance'){
     value.textContent=formatBalance(credit.balance);
     value.title=credit.balance;
-    note.textContent=credit.balance.split('.')[1]?.length>2?'Hover for the full balance. / 数値にマウスを重ねると全桁を表示します。':'Credits / クレジット';
+    note.textContent=credit.balance.split('.')[1]?.length>2?t("数値にマウスを重ねると全桁を表示します。","Hover for the full balance."):t("クレジット","Credits");
   }else if(credit?.kind==='unlimited'){
-    value.textContent='Unlimited / 上限なし';
-    note.textContent='Codex reports unlimited credits. / Codexから上限なしの情報が返されています。';
+    value.textContent=t("上限なし","Unlimited");
+    note.textContent=t("Codexから上限なしの情報が返されています。","Codex reports unlimited credits.");
   }else{
-    value.textContent=!slice.data&&slice.refreshing?'Loading… / 取得中…':unavailable;
-    note.textContent=slice.data?'Codex did not return a balance. / Codexからクレジット残高が返されていません。'
-      :slice.refreshing?'Checking balance / 確認中':'No balance fetched yet. / まだ取得できていません。';
+    value.textContent=!slice.data&&slice.refreshing?t("取得中…","Loading…"):unavailable();
+    note.textContent=slice.data?t("Codexからクレジット残高が返されていません。","Codex did not return a balance.")
+      :slice.refreshing?t("確認中","Checking balance"):t("まだ取得できていません。","No balance fetched yet.");
   }
   card.append(h2,value,note);
   return card;
@@ -277,26 +360,26 @@ function buildCollapsedSummary(slice){
 function formatSliceStatus(id,slice){
   if(slice.refreshing){
     const age=Math.max(0,Math.floor((Date.now()-(state.startedAt?.[id]||Date.now()))/1000));
-    const previous=slice.data?.updatedAt&&slice.data?.buckets?.length?' · 前回 '+updateTime.format(new Date(slice.data.updatedAt)):'';
-    if(id==='grok'&&slice.stage==='service-starting')return 'サービス起動待ち '+age+'秒'+previous;
-    return (age<5?'Checking / 確認中':'取得中 '+age+'秒')+previous;
+    const previous=slice.data?.updatedAt&&slice.data?.buckets?.length?t(' · 前回 ',' · Last ')+updateTime.format(new Date(slice.data.updatedAt)):'';
+    if(id==='grok'&&slice.stage==='service-starting')return t('サービス起動待ち ','Starting service ')+age+t('秒','s')+previous;
+    return (age<5?t("確認中","Checking"):t('取得中 ','Fetching ')+age+t('秒','s'))+previous;
   }
-  if(id==='grok'&&slice.data?.status!=='ok')return ({'signed-out':'Sign in / 未ログイン',missing:'Not installed / 未導入'})[slice.data?.status]||'Unavailable / 取得不可';
-  if(id==='muse'&&slice.data?.status==='pending')return 'Awaiting usage / 反映待ち';
-  if(slice.data?.status==='unavailable')return 'Not subscribed / 未契約';
-  if(slice.data?.status==='setup_required')return 'Setup required / 要連携設定';
-  if(slice.data?.status==='setup_custom')return 'Custom statusLine / 既存設定保護';
-  if(slice.data?.status==='waiting')return 'Waiting for Claude Code / 稼働待ち';
-  if(!slice.data)return slice.error?'Unavailable / 取得不可':'';
+  if(id==='grok'&&slice.data?.status!=='ok')return ({'signed-out':t("未ログイン","Sign in"),missing:t("未導入","Not installed")})[slice.data?.status]||t("取得不可","Unavailable");
+  if(id==='muse'&&slice.data?.status==='pending')return t("反映待ち","Awaiting usage");
+  if(slice.data?.status==='unavailable')return t("未契約","Not subscribed");
+  if(slice.data?.status==='setup_required')return t("要連携設定","Setup required");
+  if(slice.data?.status==='setup_custom')return t("既存設定保護","Custom statusLine");
+  if(slice.data?.status==='waiting')return t("稼働待ち","Waiting for Claude Code");
+  if(!slice.data)return slice.error?t("取得不可","Unavailable"):'';
   const date=new Date(slice.data.updatedAt);
   if(id==='claude'){
     const fresh=Date.now()-date.getTime()<=1800000&&state.recovery?.claude!=='claude';
     const stamp=(date.toDateString()===new Date().toDateString()?'':(date.getMonth()+1)+'/'+date.getDate()+' ')+updateTime.format(date);
-    return (fresh?'statusLine':'Last session / 前回')+' · '+stamp;
+    return (fresh?'statusLine':t("前回","Last session"))+' · '+stamp;
   }
   const maxAge=id==='codex'?600000:1200000;
   const stale=slice.error||Date.now()-date.getTime()>maxAge;
-  return `${stale?'Last values / 前回の値':'Updated / 取得済み'} · ${updateTime.format(date)}`;
+  return `${stale?t("前回の値","Last values"):t("取得済み","Updated")} · ${updateTime.format(date)}`;
 }
 
 function renderProviderSection(id,index,total){
@@ -313,7 +396,7 @@ function renderProviderSection(id,index,total){
   const toggle=element('button','collapse-btn');
   toggle.type='button';
   toggle.setAttribute('aria-expanded',String(!collapsed));
-  toggle.title=collapsed?'Expand / 展開':'Collapse / 折りたたみ';
+  toggle.title=collapsed?t("展開","Expand"):t("折りたたみ","Collapse");
   toggle.addEventListener('click',()=>window.codexUsage.toggleCollapse(id));
   toggle.append(
     element('span','chevron',collapsed?'▸':'▾'),
@@ -339,14 +422,14 @@ function renderProviderSection(id,index,total){
   const upBtn=element('button','order-btn','↑');
   upBtn.type='button';
   upBtn.disabled=index===0;
-  upBtn.title='Move up / 上へ移動';
+  upBtn.title=t("上へ移動","Move up");
   upBtn.setAttribute('aria-label',`Move ${meta.badge} up`);
   upBtn.addEventListener('click',()=>window.codexUsage.moveProvider(id,'up'));
 
   const downBtn=element('button','order-btn','↓');
   downBtn.type='button';
   downBtn.disabled=index===total-1;
-  downBtn.title='Move down / 下へ移動';
+  downBtn.title=t("下へ移動","Move down");
   downBtn.setAttribute('aria-label',`Move ${meta.badge} down`);
   downBtn.addEventListener('click',()=>window.codexUsage.moveProvider(id,'down'));
 
@@ -362,7 +445,7 @@ function renderProviderSection(id,index,total){
   const kind=state.recovery?.[id];
   if(kind&&kind!=='login'){
     const row=element('div','provider-actions');
-    const retry=element('button','login-btn','残量を復旧 / Recover usage');
+    const retry=element('button','login-btn',t("残量を復旧","Recover usage"));
     retry.id='recover-'+id;
     retry.type='button';
     const usesQuota=kind==='muse'||kind==='claude';
@@ -371,9 +454,9 @@ function renderProviderSection(id,index,total){
       retry.disabled=true;
       window.codexUsage.recover(id);
     });
-    const hint=usesQuota?'確認後に1回だけ利用枠を使用 / Uses quota after confirmation'
-      :kind==='setup'?'連携設定を再確認 / Recheck statusLine'
-      :'このサービスだけ再照会 / Retry this service';
+    const hint=usesQuota?t("確認後に1回だけ利用枠を使用","Uses quota after confirmation")
+      :kind==='setup'?t("連携設定を再確認","Recheck statusLine")
+      :t("このサービスだけ再照会","Retry this service");
     const note=element('span','login-status',slice.recoveryMessage||hint);
     note.setAttribute('role','status');
     row.append(retry,note);
@@ -390,12 +473,12 @@ function renderProviderSection(id,index,total){
   errEl.hidden=!slice.error||slice.refreshing;
   if(slice.error){
     const nextStep=id==='grok'||(id==='muse'&&!slice.data)?'':slice.data
-      ?'Showing the last values. / 前回取得した値を表示しています。'
+      ?t("前回取得した値を表示しています。","Showing the last values.")
       :id==='claude'
-        ?'Check Claude Code statusLine settings or click Refresh. / Claude Code の statusLine 設定を確認するか「更新」をお試しください。'
+        ?t("Claude Code の statusLine 設定を確認するか「更新」をお試しください。","Check Claude Code statusLine settings or click Refresh.")
         :id==='antigravity'
-          ?'Sign in to Antigravity to auto-refresh (or click Refresh). / Antigravityにサインインすると自動で更新されます（すぐ反映したい場合は「更新」）。'
-          :'Use Sign in (auto-refreshes after sign-in) or Refresh below. / 下の「ログイン」（完了後に自動更新）または「更新」をお試しください。';
+          ?t("Antigravityにサインインすると自動で更新されます（すぐ反映したい場合は「更新」）。","Sign in to Antigravity to auto-refresh (or click Refresh).")
+          :t("下の「ログイン」（完了後に自動更新）または「更新」をお試しください。","Use Sign in (auto-refreshes after sign-in) or Refresh below.");
     errEl.textContent=`${slice.error}\n${nextStep}`;
   }
   body.append(errEl);
@@ -406,16 +489,16 @@ function renderProviderSection(id,index,total){
     const updState=state.ui?.claudeUpdate;
     const actionRow=element('div','provider-actions');
     const flashCopied=(btn,origText)=>{
-      btn.textContent='Copied / コピー済み';
+      btn.textContent=t("コピー済み","Copied");
       setTimeout(()=>{btn.textContent=origText;},1600);
     };
     if(updState?.active){
       const msg=updState.phase==='restarting'
         ? `Updated to v${updState.version||''} — restarting… / v${updState.version||''} へ更新完了・再起動して反映中…`
-        : 'Updating Claude Code CLI… (may take ~30s) / Claude Code CLI を自動更新中…（数十秒かかる場合があります）';
+        : t("Claude Code CLI を自動更新中…（数十秒かかる場合があります）","Updating Claude Code CLI… (may take ~30s)");
       actionRow.append(element('span','login-status',msg));
       if(updState.phase!=='restarting'){
-        const cancelBtn=element('button','cancel-btn','Cancel / 中止');
+        const cancelBtn=element('button','cancel-btn',t("中止","Cancel"));
         cancelBtn.type='button';
         cancelBtn.addEventListener('click',()=>window.codexUsage.cancelClaudeUpdate());
         actionRow.append(cancelBtn);
@@ -423,17 +506,17 @@ function renderProviderSection(id,index,total){
       body.append(actionRow);
     }else if(claudeStatus==='setup_required'){
       if(cliStatus==='outdated'||cliStatus==='missing'){
-        const updBtn=element('button','login-btn','Auto-update Claude CLI & Restart / CLIを自動更新して再起動');
+        const updBtn=element('button','login-btn',t("CLIを自動更新して再起動","Auto-update Claude CLI & Restart"));
         updBtn.type='button';
         updBtn.addEventListener('click',()=>window.codexUsage.updateClaudeCli());
         actionRow.append(updBtn);
       }else{
-        const setupBtn=element('button','login-btn','Enable Claude statusLine / 連携を設定');
+        const setupBtn=element('button','login-btn',t("連携を設定","Enable Claude statusLine"));
         setupBtn.type='button';
         setupBtn.addEventListener('click',()=>window.codexUsage.setupClaudeStatusLine());
         actionRow.append(setupBtn);
       }
-      const copyText='Copy settings / 手動設定をコピー';
+      const copyText=t("手動設定をコピー","Copy settings");
       const copyBtn=element('button','cancel-btn',copyText);
       copyBtn.type='button';
       copyBtn.addEventListener('click',async()=>{
@@ -443,18 +526,18 @@ function renderProviderSection(id,index,total){
       body.append(actionRow);
     }else if(claudeStatus==='setup_custom'){
       if(cliStatus==='outdated'||cliStatus==='missing'){
-        const updBtn=element('button','login-btn','Auto-update Claude CLI & Restart / CLIを自動更新して再起動');
+        const updBtn=element('button','login-btn',t("CLIを自動更新して再起動","Auto-update Claude CLI & Restart"));
         updBtn.type='button';
         updBtn.addEventListener('click',()=>window.codexUsage.updateClaudeCli());
         actionRow.append(updBtn);
       }
-      const copyCodeText='Copy snippet / 連携コードをコピー';
+      const copyCodeText=t("連携コードをコピー","Copy snippet");
       const copyCodeBtn=element('button','cancel-btn',copyCodeText);
       copyCodeBtn.type='button';
       copyCodeBtn.addEventListener('click',async()=>{
         if(await window.codexUsage.copyClaudeConfig('custom'))flashCopied(copyCodeBtn,copyCodeText);
       });
-      const copyPathText='Copy cache path / 保存先をコピー';
+      const copyPathText=t("保存先をコピー","Copy cache path");
       const copyPathBtn=element('button','cancel-btn',copyPathText);
       copyPathBtn.type='button';
       copyPathBtn.addEventListener('click',async()=>{
@@ -464,17 +547,17 @@ function renderProviderSection(id,index,total){
       body.append(actionRow);
     }else if(claudeStatus==='waiting'||(claudeStatus==='ready'&&slice.recoveryMessage&&!state.activeRecovery&&kind)){
       if(cliStatus==='outdated'||cliStatus==='missing'){
-        const updBtn=element('button','login-btn','Auto-update Claude CLI & Restart / CLIを自動更新して再起動');
+        const updBtn=element('button','login-btn',t("CLIを自動更新して再起動","Auto-update Claude CLI & Restart"));
         updBtn.type='button';
         updBtn.addEventListener('click',()=>window.codexUsage.updateClaudeCli());
         actionRow.append(updBtn);
       }else{
-        const openBtn=element('button','login-btn','Open Claude Code / ターミナルで Claude Code を起動');
+        const openBtn=element('button','login-btn',t("ターミナルで Claude Code を起動","Open Claude Code"));
         openBtn.type='button';
         openBtn.addEventListener('click',()=>window.codexUsage.openClaudeTerminal());
         actionRow.append(openBtn);
       }
-      const removeBtn=element('button','cancel-btn','Disable statusLine / 連携を解除');
+      const removeBtn=element('button','cancel-btn',t("連携を解除","Disable statusLine"));
       removeBtn.type='button';
       removeBtn.addEventListener('click',()=>window.codexUsage.removeClaudeStatusLine());
       actionRow.append(removeBtn);
@@ -493,10 +576,10 @@ function renderProviderSection(id,index,total){
         const msg=loginState.code
           ? `Approve in browser · Code: ${loginState.code} (auto-refreshes when done) / ブラウザーで承認（コード: ${loginState.code}・完了後に自動更新）`
           : loginState.preparing
-            ? 'Preparing sign-in… / ログイン画面を準備中…'
-            : 'Complete sign-in in browser — auto-refreshes when done (or click Refresh) / ブラウザーでサインインしてください（完了後に自動更新・手動は右下の「更新」）';
+            ? t("ログイン画面を準備中…","Preparing sign-in…")
+            : t("ブラウザーでサインインしてください（完了後に自動更新・手動は右下の「更新」）","Complete sign-in in browser — auto-refreshes when done (or click Refresh)");
         actionRow.append(element('span','login-status',msg));
-        const cancelBtn=element('button','cancel-btn','Cancel / 中止');
+        const cancelBtn=element('button','cancel-btn',t("中止","Cancel"));
         cancelBtn.type='button';
         cancelBtn.addEventListener('click',()=>window.codexUsage.cancelLogin(id));
         actionRow.append(cancelBtn);
@@ -510,7 +593,7 @@ function renderProviderSection(id,index,total){
         loginBtn.type='button';
         if(kind==='login'){
           loginBtn.id='recover-'+id;
-          loginBtn.textContent='残量を復旧 · '+meta.badge+'にログイン / Sign in';
+          loginBtn.textContent=t('残量を復旧 · '+meta.badge+'にログイン','Sign in to '+meta.badge);
           loginBtn.disabled=Boolean(state.activeRecovery);
         }
         loginBtn.addEventListener('click',()=>kind==='login'?window.codexUsage.recover(id):window.codexUsage.login(id));
@@ -555,7 +638,7 @@ function buildMiniRing(pct){
 }
 
 function miniPeriod(label){
-  const period=label.split(' / ').at(-1);
+  const period=bilingual(label).replace(/-hour window/i,'h').replace(/ window/i,'');
   return period.replace(/枠$/,'').replace(/^(\d+)時間$/,'$1h');
 }
 
@@ -595,18 +678,18 @@ function renderMiniBar(order){
         row.dataset.level=levelOf(value.remainingPercent);
         row.append(element('span',null,miniPeriod(value.label)),element('strong','mini-value',pct));
         group.append(row);
-        detail.push(value.label+': '+pct);
+        detail.push(bilingual(value.label)+': '+pct);
       }
       tile.append(group);
     }
-    if(!values.length)tile.append(element('span','mini-empty',slice.refreshing?'確認中…':'取得不可'));
+    if(!values.length)tile.append(element('span','mini-empty',slice.data?.status==='pending'?t('反映待ち','Pending'):slice.refreshing?t('確認中…','Checking…'):t('取得不可','Unavailable')));
     const credit=slice.data?.credits;
     if(id==='codex'&&['balance','unlimited'].includes(credit?.kind)){
-      const balance=credit.kind==='balance'?formatBalance(credit.balance):'上限なし';
+      const balance=credit.kind==='balance'?formatBalance(credit.balance):t('上限なし','Unlimited');
       const row=element('span','mini-row mini-credit');
-      row.append(element('span',null,'残高'),element('strong',null,balance));
+      row.append(element('span',null,t('残高','Credits')),element('strong',null,balance));
       tile.append(row);
-      detail.push('クレジット残高: '+(credit.balance??balance));
+      detail.push(t('クレジット残高: ','Credits: ')+(credit.balance??balance));
     }
     tile.title=detail.join('\n');
     tile.addEventListener('click',()=>window.codexUsage.toggleMiniMode());
@@ -615,7 +698,7 @@ function renderMiniBar(order){
   chips.scrollLeft=scroll;
   const miniPin=$('#mini-pin');
   miniPin.setAttribute('aria-pressed',String(state.pinned));
-  miniPin.textContent=state.pinned?'最前面 ON':'最前面 OFF';
+  miniPin.title=t('最前面','Always on top')+(state.pinned?' ON':' OFF');
 }
 
 function scheduleFitHeight(){
@@ -644,18 +727,18 @@ function render(){
   const check=$('#menu-check-version'),auto=$('#menu-auto-install');
   const activity=state.ui?.updateActivity;
   check.disabled=auto.disabled=Boolean(activity);
-  check.textContent=activity==='checking'?'新版を確認中… / Checking…':activity==='installing'?'更新を取得・検証中… / Updating…':'アプリの更新を確認 / Check for updates';
+  check.textContent=activity==='checking'?t("新版を確認中…","Checking…"):activity==='installing'?t("更新を取得・検証中…","Updating…"):t("アプリの更新を確認","Check for updates");
   auto.hidden=!state.ui?.canAutoUpdate;
   auto.setAttribute('aria-checked',String(Boolean(state.ui?.autoInstall)));
-  auto.textContent='アプリ更新を自動適用 / Auto-install '+(state.ui?.autoInstall?'ON':'OFF');
+  auto.textContent=t('アプリ更新を自動適用 ','Auto-install ')+(state.ui?.autoInstall?'ON':'OFF');
   const claudeToggle=$('#menu-claude-toggle');
   if(claudeToggle){
     const managed=Boolean(state.claude?.data?.integration?.managed);
-    claudeToggle.textContent=managed?'Claude statusLine 連携を解除 / Disable':'Claude statusLine 連携を設定 / Enable';
+    claudeToggle.textContent=managed?t('Claude statusLine 連携を解除','Disable Claude statusLine'):t('Claude statusLine 連携を設定','Enable Claude statusLine');
   }
   const pinBtn=$('#pin');
   pinBtn.setAttribute('aria-pressed',String(state.pinned));
-  pinBtn.textContent=state.pinned?'最前面 ON':'最前面 OFF';
+  pinBtn.title=t('最前面','Always on top')+(state.pinned?' ON':' OFF');
   const maxBtn=$('#maximize');
   if(maxBtn){
     const isMax=Boolean(state.maximized);
@@ -674,7 +757,7 @@ function render(){
       svg.append(rect);
     }
     maxBtn.append(svg);
-    maxBtn.title=isMax?'Restore down / 元に戻す':'Maximize / 最大化';
+    maxBtn.title=isMax?t("元に戻す","Restore down"):t("最大化","Maximize");
     maxBtn.setAttribute('aria-label',maxBtn.title);
   }
   if(state.version)$('#app-version').textContent='v'+state.version;
@@ -688,9 +771,9 @@ function renderStatus(){
   const failed=DEFAULT_ORDER.filter(id=>providerSlice(id).error||providerSlice(id).data?.status==='unknown');
   const names=ids=>ids.map(id=>PROVIDER_META[id].badge).join('・');
   const latest=Math.max(0,...DEFAULT_ORDER.map(id=>Date.parse(providerSlice(id).data?.updatedAt)||0));
-  status.textContent=pending.length?'取得中 · '+names(pending)
-    :failed.length?'取得できませんでした · '+names(failed)
-    :latest?'Last update / 最終取得 · '+updateTime.format(new Date(latest)):'No data yet / まだ取得できていません';
+  status.textContent=pending.length?t('取得中 · ','Updating · ')+names(pending)
+    :failed.length?t('取得できませんでした · ','Unavailable · ')+names(failed)
+    :latest?t("最終取得 · ","Last update · ")+updateTime.format(new Date(latest)):t("まだ取得できていません","No data yet");
   for(const id of ['codex','antigravity','muse','claude','grok']){
     const el=document.querySelector(`[data-provider-status="${id}"]`);
     if(el)el.textContent=formatSliceStatus(id,providerSlice(id));

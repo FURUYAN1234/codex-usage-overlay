@@ -1,5 +1,10 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('codexUsage',{
+  alarms:(action,data)=>ipcRenderer.invoke('alarm:control',action,data),
+  onAlarms:fn=>ipcRenderer.on('alarm:changed',fn),
+  language:lang=>ipcRenderer.send('usage:language',lang),
+  deluxe(){ipcRenderer.send('usage:deluxe');},
+  onSettings(handler){ipcRenderer.on('usage:open-settings',handler);},
   onState(handler){ipcRenderer.on('usage:state',(_event,value)=>handler(value));},
   checkVersion(){ipcRenderer.send('usage:check-update');},
   toggleAutoInstall(){ipcRenderer.send('usage:auto-install');},

@@ -1,0 +1,54 @@
+{
+  "commit": "6025327e574325dda3394d908d334de88925778c",
+  "repository": "https://github.com/satoru-net/kome-tts",
+  "files": [
+    {
+      "path": "LICENSE",
+      "hash": "36dbd4235ba07efde1f88e70f553403b04a0d964892d21afbcdb28f41bcd3bd8"
+    },
+    {
+      "path": "NOTICE",
+      "hash": "8fd87cd9724b0b13382623e83f9d6c988563f77b1cb2bb95701cfc9eb1f4b49f"
+    },
+    {
+      "path": "standalone/LICENSE-ipadic.txt",
+      "hash": "0cc49a2743d845a9f3ea44ec3d7a6acc0aa8f0380772020310f3389713c45cbc"
+    },
+    {
+      "path": "standalone/index.js",
+      "hash": "f53267d98ff48be211a5e402041671fdfe615697f6dc96e07bf139cabbe82cc5"
+    },
+    {
+      "path": "standalone/mame-yomi.js",
+      "hash": "8ce70d5351f1b3097d8b0e2b6ce21b8cbc7bec0fad85eef59dd446ad20a540dc"
+    },
+    {
+      "path": "standalone/matmul.js",
+      "hash": "22c2ed6908169b06e9633c8a48d3b58bcc13843cbcaf1049a118e9781b6bddf6"
+    },
+    {
+      "path": "standalone/kome.wasm",
+      "hash": "27c96356d9767fca7d805bae0c3a41352e9e28b76c28a1c28233eb1346f62003"
+    },
+    {
+      "path": "standalone/mame-yomi.lzma",
+      "hash": "45c8f2855516a032159dd5234254be6d2f7463b4d14d1155105a1a37833a31c8"
+    },
+    {
+      "path": "standalone/words.lzma",
+      "hash": "bbc55c50ebe7865814501b1fd178a8a2d05fb493a80b148d77e2aa4e8ed05867"
+    },
+    {
+      "path": "standalone/voice-16kb.lzma",
+      "hash": "88d90dbd9e5598713ed544b1a1d350f44e34a0af914c606c91434527b19789a3"
+    },
+    {
+      "path": "voice/micro/voice-30kb.lzma",
+      "hash": "253b6ccec934a04417a3c1c0d8f89d347c44d91e9f753a389e5630089e0fb126"
+    },
+    {
+      "path": "ios/App/Data/voice.lzma",
+      "hash": "dbb5205e99857fea78eabe219095ebdaf672e6111787d64685188c0634a4b8b4"
+    }
+  ]
+}

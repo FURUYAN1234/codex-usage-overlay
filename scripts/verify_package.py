@@ -13,7 +13,10 @@ PLATFORM = "windows-x64"
 REQUIRED = {
     "Codex Usage.exe", "resources/app.asar", "README.md",
     "FURU-LICENSE.txt", "LICENSE.electron.txt", "LICENSES.chromium.html",
-    "docs/AI_Usage_Manual_JA.pdf",
+    "docs/AI_Usage_Manual_JA.pdf", "docs/AI_Usage_Manual_JA_EN.pdf",
+    "docs/THIRD-PARTY-NOTICES.txt", "docs/deluxe.md",
+    "docs/kome-tts/LICENSE", "docs/kome-tts/NOTICE",
+    "docs/kome-tts/LICENSE-ipadic.txt", "docs/kome-tts/source.json",
     "docs/assets/app-screen.png", "docs/assets/availability-screen.png",
 }
 
@@ -53,6 +56,8 @@ def build():
                               "assets/availability-screen.png", "assets/thumbnail.png",
                               "assets/guide-architecture.png", "assets/guide-claude-statusline.png",
                               "assets/guide-operations.png", "assets/manual-pdf-button.png"}})
+    # Older automatic updaters require this path. Both names open the current guide.
+    files["docs/AI_Usage_Manual_JA.pdf"] = files["docs/AI_Usage_Manual_JA_EN.pdf"]
     require_runtime(files)
     for document in ("README.md", "docs/technical-guide.md"):
         if f"v{version}" not in files[document].read_text(encoding="utf-8").splitlines()[0]:

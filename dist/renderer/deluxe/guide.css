@@ -1,0 +1,67 @@
+.guideDialog,.alertBody{font:15px/1.5 "Segoe UI","Yu Gothic UI",sans-serif;color:#dfeefa;background:#0c1729}
+.guideDialog{width:min(950px,94vw);box-sizing:border-box;max-height:90vh;border:1px solid #395773;border-radius:14px;padding:0 22px 20px;overflow:auto;scrollbar-color:#395773 #0c1729;scrollbar-width:thin}
+.guideDialog::backdrop{background:#020a16cc}
+.guideHead,.guidePair,.alarmRows>div{display:flex;align-items:center;gap:12px}
+.guideHead{position:sticky;top:0;background:#0c1729;justify-content:space-between;border-bottom:1px solid #344863;padding:14px 0;z-index:1}
+.guideHead h2{margin:0;font-size:19px}
+.guideDialog button,.ringButtons button{cursor:pointer;border:1px solid #334e67;color:#cae5fa;border-radius:7px;font:600 14px "Segoe UI","Yu Gothic UI",sans-serif;padding:7px 13px;background:#16283d;white-space:nowrap}
+.guideDialog button:hover,.ringButtons button:hover{border-color:#7be7fe}
+.guideTitle{padding:12px 14px;background:#13314b;color:#83edf9;margin:18px 0 4px;font-weight:600}
+.guidePair{gap:24px;border-bottom:1px solid #2d4155;padding:16px 0;align-items:flex-start}
+.guidePair>div{flex:1}.guidePair h3{margin:0 0 6px;font-size:1.1em}
+.alarmDialog{width:min(670px,94vw)}
+.alarmDialog p,.alarmDialog label{color:#9fb7cc}
+.alarmDialog form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.alarmDialog form input,.alarmDialog form select{display:block;background:#12263b;border:1px solid #32506f;border-radius:7px;padding:10px;min-width:0;width:100%;box-sizing:border-box;color:#e7f6ff;font:inherit;color-scheme:dark}
+.alarmDialog form label>*{margin-top:4px}
+.alarmDialog input:disabled{opacity:.5}.alarmDialog .speech,.alarmDialog form>input[type=text],#audioStatus{grid-column:1/-1}
+.alarmDialog button[type=submit],#stop{background:#63e2f5;color:#082334;order:3}
+.alarmDialog button:disabled{opacity:.4}
+#listen{order:2}#audioStatus:empty{display:none}
+.alarmRows>div{border-top:1px solid #28425b;padding:10px 0}.alarmRows strong{color:#7ce6ff;white-space:nowrap}.alarmRows span{flex:1;overflow-wrap:anywhere}
+.alarmRows [aria-pressed=true]{color:#60e3c3;border-color:#3c7887}
+.alertBody{margin:0;box-sizing:border-box;height:100vh;text-align:center;background:radial-gradient(ellipse at 50% 38%,#361934,#0b1428 58%);border:2px solid #ff9c8c;overflow:hidden;box-shadow:inset 0 0 80px #f2856826;-webkit-app-region:drag}
+#ringTitle{margin:19px 0 0;letter-spacing:5px;color:#ffb788;font-size:13px;font-weight:700}
+#wave{display:block;position:absolute;top:22px;width:100%;height:212px;pointer-events:none}
+#when{display:block;font:600 44px Consolas;margin-top:169px;color:#fff}
+#message{height:45px;overflow:auto;margin:6px 18px;overflow-wrap:anywhere;color:#ffe3cc;font-size:16px}
+.ringButtons{display:flex;gap:14px;justify-content:center;-webkit-app-region:no-drag}.ringButtons button{padding:10px 22px;min-width:145px;font-size:16px}#stop{background:#ffb37d}
+@media(max-width:650px){.guidePair{flex-direction:column;gap:12px}.guideDialog{font-size:13px;padding-inline:14px}.guideHead h2{font-size:15px}.guideDialog button{padding:6px 9px;font-size:13px}.alarmRows>div{gap:6px;flex-wrap:wrap}}
+@media print{
+ @page{size:A4;margin:16mm}
+ body{font:12pt/1.57 "Segoe UI","Yu Gothic UI",sans-serif;color:#15273d;margin:0}
+ article{break-after:page}article:last-child{break-after:auto}
+ .guideTitle{margin:0 0 6mm;font-size:14pt;color:#0e405c;background:#e2f6fc;padding:5mm}
+ .guidePair{padding:6mm 0;border-color:#bcd1dd;flex-direction:row;break-inside:avoid}
+ .guidePair h3{color:#016487}
+}
+.alarmTabs{display:flex;gap:4px;margin:0 0 15px}
+.alarmTabs button[aria-pressed=true]{background:#20445c;color:#8feaff;border-color:#4cb8d1}
+.alarmDialog form [hidden]{display:none}
+.duration{grid-column:1/-1;grid-row:1;display:flex;gap:18px}
+.duration label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;white-space:nowrap}
+.duration input,.alarmRows strong{font-variant-numeric:tabular-nums}
+@media(max-width:520px){.duration{gap:6px}.duration label{display:block}.alarmDialog form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.alarmDialog{width:min(740px,96vw);padding-bottom:14px}
+.alarmDialog p{margin:9px 0;font-size:.94em}
+.alarmDialog .alarmTabs{margin-bottom:9px}
+.alarmDialog form{gap:8px 12px;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px}
+.alarmDialog form input,.alarmDialog form select{padding:7px 9px;margin-top:2px}
+.alarmDialog .skipBox:not([hidden]){display:flex;align-items:center;gap:8px;min-height:34px;grid-column:1/-1}
+.alarmDialog #dateBox:not([hidden])+.skipBox{grid-column:auto}
+.alarmDialog form #skipHoliday{width:16px;height:16px;accent-color:#249dc5}
+.alarmDialog form .speech{grid-column:1/2}
+.alarmDialog #voicePreview{min-height:37px;justify-content:center;color:#6ce6fb}
+[data-theme=light] .alarmDialog #voicePreview{color:#07597a}
+.alarmDialog .snoozeChoice{display:flex;align-items:center;gap:14px;grid-column:1/-1}
+.snoozeChoice select{max-width:148px}
+#listen,.alarmDialog button[type=submit]{justify-content:center}
+#listen{order:2}
+@media(max-width:540px){.alarmDialog form{gap:7px}.alarmDialog .skipBox{font-size:12px}.alarmDialog form select{padding:6px 4px}.alarmDialog .duration label{font-size:12px}}
+
+.alarmDialog #previewHint{order:1;grid-column:1/-1;color:var(--dim,#96acc4);font-size:.86em;line-height:1.5}
+.alarmDialog #previewHint.alone{order:2;grid-column:1;align-self:center}
+.alarmDialog #listen,.alarmDialog #voicePreview{white-space:normal;line-height:1.4}
+.alarmDialog button[type=submit]{grid-column:2}
+@media(max-width:540px){.alarmDialog #listen,.alarmDialog #voicePreview{font-size:12px;padding-inline:4px}}

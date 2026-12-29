@@ -1,4 +1,11 @@
-# AI Usage v1.6.4 · Technical guide / 技術解説
+# AI Usage v1.7.7 · Technical guide / 技術解説
+
+## Deluxe data flow / デラックス表示の取得経路
+
+The normal view and Deluxe share provider readings and provider order. Optional readings run while Deluxe is open. T3 daily totals use UTC and exclude reasoning as a separate addend. The activity reader uses a read-only SQLite connection through system Node.js 22. Google Calendar reads only the primary calendar via the existing Codex connector. / 残量と表示順は本体で共有し、追加計測はデラックスを閉じると停止します。T3の日別集計はUTCで、推論分は出力に含まれるため別加算しません。実行状況はシステムのNode.js 22からSQLiteを読み取り専用で照会します。Google予定はCodexの既存接続でメイン予定表だけを読み取ります。
+
+[デラックス表示の操作と集計範囲](deluxe.md)
+
 
 ## What “remaining” measures / 残り枠の定義
 
@@ -46,8 +53,32 @@ Use `npm run smoke` to exercise normalization, delayed processes, missing data a
 
 AI Usage uses the official CLI sign-in for plan usage. A developer API test measures different access and is unnecessary here. / AI Usageは公式CLIのログインを利用します。残量の確認に開発者向けAPIの登録・接続テストは不要です。
 
-[User manual / 操作マニュアル](AI_Usage_Manual_JA.pdf) · [Project / プロジェクト](https://github.com/FURUYAN1234/codex-usage-overlay)
+[User manual / 操作マニュアル](AI_Usage_Manual_JA_EN.pdf) · [Project / プロジェクト](https://github.com/FURUYAN1234/codex-usage-overlay)
 
 ## Startup updates / 起動時の自動更新
 
 The Windows x64 package checks stable releases on startup. Version 1.6.2 defaults to Auto-install only if no preference has been saved. An explicit false value, including a rollback safeguard, takes precedence. The updater checks the asset digest and extracted files and waits for the new process to confirm startup. / Windows x64配布版は起動時に正式版を確認します。1.6.2では自動適用の設定が未保存のときにONを使います。手動でOFFにした設定と復元処理が保存したOFFは優先します。配布ファイルのハッシュと展開した内容を照合し、新しいプロセスが起動を通知するまで旧版を保持します。
+
+## 表示と音声 / Display and speech
+
+The shared mode and action controls are in `dist/renderer/deluxe/locale.js` and `controls.css`. The three modes use the same local language preference. Time zone selection uses IANA names. Google reads only the primary calendar for three local calendar months. Floating all-day dates stay unchanged. The Cabinet Office holiday data is packaged in `holidays.js` with its source URL. Check its coverage when preparing a release.
+
+Kome synthesis runs in a local Web Worker with no network access. The app supplies bundled model bytes by fixed names. Maintain `dist/renderer/deluxe/kome/source.json`, Apache LICENSE, NOTICE and LICENSE-ipadic.txt and verify the files in the packaged application and docs/kome-tts. The model sizes represent only the acoustic model. Review upstream security and attribution before release.
+
+共通操作は全モードで設定を共有します。Googleの読み取りは選んだ地域の3か月、終日は日付のまま扱います。祝日一覧は内閣府の公表期間を配布準備時に再確認します。kome-ttsの音声合成はローカルで実行します。配布前に同梱ファイルと出典・ライセンスの照合および安全性の再確認が必要です。
+
+## Windows x64 単体版 / Single-file app
+
+Windows上で npm run pack:single を実行すると、テスト後にWindows x64単体EXEを生成します。電子署名と公開は別工程です。カレンダーの認可はCodex側、Antigravity利用量は agy usage --json を利用し、2つの権限は共有しません。単体版は起動時に一時展開し、設定を %APPDATA%/AI Usage に保持します。
+
+On Windows, npm run pack:single tests the app and builds a single portable x64 EXE. Signing and publication are separate. The Calendar connector in Codex and Antigravity CLI authentication are independent. The portable runtime extracts temporarily and stores settings under %APPDATA%/AI Usage.
+
+## 1.7.7 · 診断とローカル連携 / Diagnostics and local access
+
+デラックスの「設定」からコンソール表示を開けます。表示項目は左上の表示メニューと共通です。診断ログとMCPは個別に有効化し、デラックス終了時に停止します。診断値は保存前と読込後に許可項目に限定します。15秒の定時記録と変化の記録はUTC日付で分けて7日分を保持します。時間の空白や取得失敗をゼロに置換しません。タイムラインはPCの現地時刻を使います。
+
+The two panel controls share the same selection. Recording and MCP are independent opt-ins. A fixed projection filters metrics on both write and read. The timeline covers a ten-minute window on the PC clock. A loopback-only HTTP endpoint checks the host, origin and bearer token and exposes two read-only tools. The application stores the local key using Electron safeStorage. Never publish client configuration, logs or personal screenshots.
+
+公開準備では、静的ガイドを \`node scripts/render-guide.mjs\` で生成し、PDF全ページと画面を照合します。単体版は \`npm run pack:single\` で作成します。公開時はFURUの利用条件、同梱ライブラリと音声のライセンス、祝日データの出典を確認します。Stratumのコード、画像、依存パッケージは使用していません。
+
+Regenerate the HTML guide with \`node scripts/render-guide.mjs\`, review all PDF pages, and build the standalone package with \`npm run pack:single\`. Check the FURU terms, bundled notices, voice assets and holiday attribution before release. No Stratum code, images or dependencies are included.

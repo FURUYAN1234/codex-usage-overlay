@@ -3,3 +3,7 @@
 LICENSE -text
 *.png binary
 *.pdf binary
+
+*.wasm binary
+*.lzma binary
+dist/renderer/deluxe/kome/** -text

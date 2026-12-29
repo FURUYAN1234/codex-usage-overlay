@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>AI Usage Deluxe</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="guide.css">
+<link rel="stylesheet" href="theme.css"></head>
+<body>
+<header>
+ <div class="brand"><img src="orbit.png" alt="">AI Usage</div>
+ <div id="deluxeModes"></div>
+ <button id="panels" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg><span></span><b></b></button>
+ <button id="nextAlert" hidden></button><div id="date"></div><div id="clock"></div><button id="zone" class="zone"></button>
+ <nav class="commonTools">
+ <button id="alarm"></button><button id="refresh"></button><button id="manual"></button><button id="settings"></button>
+ </nav>
+ <nav class="viewTools">
+ <button id="motion" data-i="pause"></button><button id="screens" data-i="monitor"></button>
+ <button id="full" data-i="full"></button><button id="hide" data-i="hide"></button>
+ </nav>
+</header>
+<main>
+<section class="quota">
+ <h2><i data-i="layers"></i>利用枠の残り <small>残量　／　リセットまで</small></h2>
+ <div id="providers"></div>
+</section>
+<section class="core">
+ <canvas id="field" aria-label="ドラッグで回転できるAI稼働状況の3D表示"></canvas>
+ <h2><i data-i="wave"></i>AI Activity <small id="live">接続中</small></h2>
+ <div id="elapsed" class="side"></div><div id="loaded" class="side"></div>
+ <div id="activity"></div>
+ <div id="engines"></div>
+</section>
+<section class="system">
+ <h2><i data-i="chip"></i>System <small id="device"></small><button id="pcInfo" class="more"></button></h2>
+ <div id="metrics"></div>
+ <div id="sensors"></div><div id="telemetry"></div><div id="ioRow"></div><div id="pcDrawer" hidden></div>
+</section>
+<section class="models">
+ <h2><i data-i="layers"></i>モデル別 <small id="modelCount">直近7日</small></h2>
+ <button id="modelRows" class="openData" title="全モデルを表示">T3 集計中…</button>
+</section>
+<section class="tokens">
+ <h2><i data-i="chart"></i>トークン <b id="tokenCount">—</b><button id="cacheToggle" aria-pressed="false" title="日別とモデル別の両方でキャッシュの読取・書込を切り替え">キャッシュ込み</button><small id="tokenStamp">直近7日・UTC</small></h2>
+ <button id="tokenBtn" class="openData" title="日別の正確な件数を表示"><span id="daily"></span><span id="split"></span></button>
+</section>
+<section class="turns">
+ <h2><i data-i="wave"></i>T3 実行履歴 <small>直近24時間の開始分</small><button id="runInfo" class="more"></button></h2>
+ <div id="turnStats">取得中…</div>
+ <div id="turnChart"></div>
+ <div id="runRate"></div>
+</section>
+<section class="calendar">
+ <h2><i data-i="calendar"></i>Calendar <small id="sync">Google カレンダーに接続中</small><button id="nextHoliday"></button><div class="controls">
+ <button id="prev" title="前の月" data-i="left"></button><button id="today">今日</button><button id="next" title="次の月" data-i="right"></button></div></h2>
+ <div id="months"></div>
+</section>
+<section class="agenda">
+ <h2><i data-i="list"></i><span id="agendaTitle"></span><small id="eventCount"></small><button id="private" data-i="eye" title="予定名の表示を切り替え"></button></h2>
+ <div id="events"></div>
+</section>
+</main>
+<footer><span class="indicator"></span><span id="foot"></span><span id="version"></span></footer>
+<dialog id="detail"><div class="modalHead"><h2 id="caption"></h2><button id="close" title="閉じる" data-i="close"></button></div><div id="contents"></div></dialog>
+<script src="sphere.js"></script><script type="module" src="app.js"></script>
+</body></html>

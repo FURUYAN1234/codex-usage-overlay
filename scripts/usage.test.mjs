@@ -1128,3 +1128,251 @@ test('Claude workspace is reused only while empty and leaves unexpected files in
     assert.equal(await readFile(file,'utf8'),'mine');
   }finally{await rm(dir,{force:true,recursive:true});}
 });
+
+
+import {fresh,usageView,summarizeTokens} from '../dist/main/deluxe-data.js';
+
+test('Deluxe only uses fresh, supported windows and preserves zero remaining',()=>{
+  const now=Date.now();
+  const data={status:'ready',updatedAt:new Date(now).toISOString(),buckets:[
+    {title:'Monday',primary:{label:'Weekly / 週間枠',remainingPercent:0,resetsAt:Math.ceil(now/1000)+30},
+      secondary:{label:'Monthly',remainingPercent:101}}
+  ]};
+  const v=usageView({data});
+  assert.equal(v.windows.length,1);
+  assert.equal(v.windows[0].percent,0);
+  assert.equal(v.windows[0].label,'週間');
+  assert(fresh(v,now));
+  assert(!fresh(v,now+35000));
+  assert(!fresh({...v,at:now-900000},now));
+  assert(!fresh(usageView({data:{status:'pending',updatedAt:data.updatedAt}}),now));
+  assert(!fresh(usageView({error:'offline'}),now));
+});
+
+test('Deluxe aggregate omits source files, does not double count reasoning and supports cache exclusion',()=>{
+  const t=summarizeTokens({timeZone:'UTC',sources:[{status:'ok'},{status:'missing'}],buckets:[
+    {day:'2026-12-01',model:'a',sourcePath:'not-shared',totals:{uncachedInputTokens:4,cachedInputTokens:12,cacheCreationTokens:3,outputTokens:2,reasoningTokens:1}},
+    {day:'2026-12-01',model:'b',totals:{outputTokens:8}},
+    {day:'2026-12-02',model:'a',totals:{outputTokens:1,uncachedInputTokens:-1}},
+  ]});
+  assert.deepEqual(t.days,{'2026-12-01':29,'2026-12-02':1});
+  assert.deepEqual(t.uncached.days,{'2026-12-01':14,'2026-12-02':1});
+  assert.deepEqual(t.models,[['a',22],['b',8]]);
+  assert.deepEqual(t.uncached.models,[['b',8],['a',7]]);
+  assert.equal(t.missing,1);
+  assert(!JSON.stringify(t).includes('not-shared'));
+});
+
+import {checkDue,normalizeAlarm} from '../dist/main/deluxe-schedule.js'
+import {summarizeRuns} from '../dist/main/deluxe-data.js'
+import {rate} from '../dist/main/deluxe-system.js'
+import {timeText,preferences,week,yearText,holiday} from '../dist/renderer/deluxe/presentation.js'
+import {localISO,bounds,dayStart,validZone} from '../dist/renderer/deluxe/time.js'
+test('Cabinet Office dates include next year, substitutes and bridge days',()=>{
+ assert.equal(holiday('2027-01-01'),'元日')
+ assert.equal(holiday('2027-01-11',true),'Coming of Age Day')
+ assert.equal(holiday('2026-05-06'),'振替休日')
+ assert.equal(holiday('2026-09-22'),'国民の休日')
+ assert.equal(holiday('2027-03-22'),'振替休日')
+ assert.equal(holiday('2026-12-29'),'')
+})
+test('Calendar preferences are independent; titles default to visible',()=>{
+ assert.equal(preferences({}).privacy,false)
+ assert.equal(preferences({hideTitles:'true'}).privacy,true)
+ assert.equal(week('en')[2],'Tue')
+ assert.equal(week('ja')[2],'火')
+ assert.equal(yearText('2019-05-01','japanese'),'令和元年')
+ assert.equal(yearText('2027-01-01','japanese'),'令和9年')
+ assert.equal(yearText('2027-01-01','gregory'),'2027年')
+ for(const [hour,value] of [['00','12:05 AM'],['12','12:05 PM'],['23','11:05 PM']]){
+  assert.equal(timeText('2027-01-01T'+hour+':05:35',true),value)
+  assert.equal(timeText('2027-01-01T'+hour+':05:35',false,true),hour+':05:35')
+ }
+})
+test('IANA boundaries cross DST, fractional offsets, and New Year',()=>{
+ assert.equal(validZone('Invalid/Tokyo'),false)
+ const date=Date.parse('2026-12-31T16:00:00Z')
+ assert.equal(localISO(date,'Asia/Tokyo'),'2027-01-01T01:00:00')
+ assert.equal(localISO(date,'Asia/Kathmandu'),'2026-12-31T21:45:00')
+ assert.deepEqual(bounds(date,'Asia/Tokyo'),['2026-11-30T15:00:00.000Z','2027-02-28T15:00:00.000Z'])
+ assert.deepEqual(bounds(Date.parse('2026-04-14'),'America/New_York'),['2026-03-01T05:00:00.000Z','2026-06-01T04:00:00.000Z'])
+ assert.equal(dayStart('2026-03-09','America/New_York')-dayStart('2026-03-08','America/New_York'),23*3600000)
+})
+test('T3 duration stats include only valid completed turns and handle zero runs',()=>{
+ const now=Date.now()
+ const rows=[1,2,3,4,5,6].map((sec,i)=>({driver:'codex',started_at:new Date(now-10000).toISOString(),completed_at:new Date(now-10000+sec*1000).toISOString(),status:i<4?'completed':i===4?'failed':'running'}))
+ const result=summarizeRuns(rows,now)
+ assert.equal(result.median,2500);assert.equal(result.p95,4000);assert.equal(result.timed,4)
+ assert.equal(result.drivers[0][1].failed,1)
+ assert.equal(summarizeRuns([],now).p95,null)
+})
+test('Network rates handle startup, counter reset and long suspensions',()=>{
+ const s=(at,rx)=>({at,links:[{index:16,rx}]})
+ assert.equal(rate(s(1000,5),undefined,'rx'),null)
+ assert.equal(rate(s(1000,5),s(0,7),'rx'),null)
+ assert.equal(rate(s(3000,25),s(1000,7),'rx'),9)
+ assert.equal(rate(s(600000,25),s(1000,7),'rx'),null)
+})
+test('Alarms fire once, snooze at five minutes, respect weekdays and repeated DST hours',()=>{
+ const at=Date.parse('2027-01-01T00:00:00Z')
+ const a=normalizeAlarm({time:'09:00',repeat:'once',tone:'bell',voice:'full',phrase:'時間です'},at-1000)
+ const hits=now=>checkDue([a],now,'Asia/Tokyo').length
+ assert.equal(hits(at-500),0);assert.equal(hits(at),1);assert.equal(hits(at+5000),0)
+ a.snooze=at+300000
+ assert.equal(hits(at+299999),0);assert.equal(hits(at+300000),1);assert.equal(hits(at+300001),0)
+ const b=normalizeAlarm({time:'09:00',repeat:'weekdays'},at-1000)
+ assert.equal(checkDue([b],at+86400000,'Asia/Tokyo').length,0)
+ assert.equal(checkDue([b],at+3*86400000,'Asia/Tokyo').length,1)
+ const c=normalizeAlarm({time:'01:30',repeat:'daily'},0)
+ assert.equal(checkDue([c],Date.parse('2026-11-01T05:30:00Z'),'America/New_York').length,1)
+ assert.equal(checkDue([c],Date.parse('2026-11-01T06:30:00Z'),'America/New_York').length,0)
+ assert.equal(normalizeAlarm({time:'88:42',repeat:'daily'},0),null)
+ assert.equal(normalizeAlarm({time:'01:42',repeat:'daily',voice:'mid',phrase:' '},0),null)
+})
+
+test('timer validates duration, survives zone changes and rings once per start',()=>{
+ const timer=seconds=>normalizeAlarm({seconds,repeat:'timer',tone:'echo',voice:'full',phrase:'休憩です'},1000)
+ for(const v of [-1,0,1.2,86400,null,'6',NaN])assert.equal(timer(v),null)
+ const a=timer(6)
+ assert.equal(a.deadline,7000)
+ assert.deepEqual(checkDue([a],6999,'Asia/Tokyo'),[])
+ assert.deepEqual(checkDue([a],7000,'Europe/London'),[a])
+ assert.equal(a.enabled,false)
+ assert.deepEqual(checkDue([a],8000,'America/New_York'),[])
+ a.snooze=13000
+ assert.deepEqual(checkDue([a],13000,'UTC'),[a])
+ assert.deepEqual(checkDue([a],14000,'UTC'),[])
+})
+
+import {followingDay} from '../dist/renderer/deluxe/time.js'
+test('the second agenda column follows the selected civil day across calendar and DST boundaries',()=>{
+ for(const [today,next] of [['2026-12-31','2027-01-01'],['2028-02-28','2028-02-29'],['2028-02-29','2028-03-01'],['2026-03-08','2026-03-09'],['2026-11-01','2026-11-02']]){
+  assert.equal(followingDay(today),next)
+ }
+})
+
+import {strataModels} from '../dist/main/deluxe-data.js'
+test('Strata distinguishes configured local models, unrelated servers and an offline engine',()=>{
+ assert.equal(strataModels([null,null]),null)
+ assert.equal(strataModels([{data:[{id:'other'}]},{data:[]}]),null)
+ assert.deepEqual(strataModels([{data:[{id:'qwen3.8-flash-next-iq3_s'}]},{data:[{id:'deepseek-v4.1-flash'}]}]),['qwen3.8-flash-next-iq3_s','deepseek-v4.1-flash'])
+ assert.deepEqual(strataModels([{data:[{id:'local',owned_by:'Strata'}]},null]),['local'])
+})
+
+import {nextTime,nextAlert} from '../dist/renderer/deluxe/next.js'
+test('dated alarms validate leap days, reject past times, and fire once',()=>{
+ const zone='Asia/Tokyo', now=Date.parse('2026-12-29T00:00Z')
+ const dateAlarm=date=>normalizeAlarm({repeat:'date',time:'09:00',date},now,zone)
+ for(const date of ['2027-02-29','2026-12-28','bad',undefined])assert.equal(dateAlarm(date),null)
+ const a=dateAlarm('2028-02-29'),at=Date.parse('2028-02-29T00:00Z')
+ assert.equal(nextTime(a,now,zone),at)
+ assert.deepEqual(checkDue([a],at-86400000,zone),[])
+ assert.deepEqual(checkDue([a],at,zone),[a])
+ assert.equal(nextTime(a,at,zone),null)
+})
+test('holiday skipping and snooze agree with the clock and the firing schedule',()=>{
+ const zone='Asia/Tokyo', jan=Date.parse('2027-01-01T00:00Z')
+ const values={time:'09:00',repeat:'weekdays',skipHoliday:true,plays:'three',sequence:'voiceFirst',snoozeMinutes:15}
+ const a=normalizeAlarm(values,jan-60000,zone)
+ assert.equal(a.snoozeMinutes,15)
+ assert.equal(a.sequence,'voiceFirst')
+ assert.equal(a.plays,'three')
+ assert.equal(normalizeAlarm({...values,repeat:'date',date:'2027-01-01'},jan-60000,zone),null)
+ assert.equal(nextTime(a,jan-60000,zone),jan+3*86400000)
+ assert.deepEqual(checkDue([a],jan,zone),[])
+ const b={enabled:false,snooze:jan+900000,label:'test',repeat:'once'}
+ assert.deepEqual(nextAlert([a,b],jan,zone),{at:b.snooze,label:b.label,repeat:b.repeat})
+ assert.deepEqual(checkDue([a,b],jan+900000,zone),[b])
+ assert.equal(nextAlert([b],jan+900000,zone),null)
+})
+test('next alarm follows DST gaps and repeated times, including date-specific alarms',()=>{
+ const z='America/New_York', now=Date.parse('2027-03-14T06:00Z')
+ const gap={time:'02:30',repeat:'date',date:'2027-03-14'}
+ assert.equal(normalizeAlarm(gap,now,z),null)
+ assert.equal(nextTime(normalizeAlarm({time:'02:30',repeat:'daily'},now,z),now,z),Date.parse('2027-03-15T06:30Z'))
+ const fall=Date.parse('2026-11-01T05:50Z')
+ const a=normalizeAlarm({time:'01:30',repeat:'daily'},fall,z)
+ assert.equal(nextTime(a,fall,z),Date.parse('2026-11-01T06:30Z'))
+})
+
+import {historyStore,project} from '../dist/main/deluxe-history.js'
+import {listenLocal} from '../dist/main/deluxe-mcp.js'
+import {markup} from '../dist/renderer/deluxe/guide.js'
+test('print and app manuals match, including the local version',()=>{
+ const html=readFileSync('dist/renderer/deluxe/guide.html','utf8')
+ const version=JSON.parse(readFileSync('package.json','utf8')).version
+ assert(html.includes('<body>'+markup()+'</body>'))
+ assert.equal(markup().split(version).length-1,8)
+})
+test('incident log limits fields and retention, tolerates incomplete writes across UTC midnight',async()=>{
+ const root=await mkdtemp(path.join(tmpdir(),'usage-report-'))
+ try{
+  const a=historyStore(root),now=Date.parse('2026-12-29T00:01Z')
+  const name=d=>path.join(root,'metrics-2026-12-'+d+'.jsonl')
+  await writeFile(name(22),'old')
+  await writeFile(path.join(root,'unrelated.jsonl'),'keep')
+  await a.rotate(now)
+  await assert.rejects(readFile(name(22)),{code:'ENOENT'})
+  assert.equal(await readFile(path.join(root,'unrelated.jsonl'),'utf8'),'keep')
+  const input={pc:{gpu:{load:0,used:128,total:1000},ollama:['private'],cpu:{load:50}},failed:new Set(['tokens','private']),calendar:{title:'private'},usage:{rows:{codex:{at:now,windows:[{title:'private',percent:71}]}}}}
+  const sample=project(input,now)
+  assert.equal(sample.vramFreeMiB,872)
+  assert.equal(sample.gpuPct,0)
+  assert.equal(sample.gpuC,null)
+  assert.equal(sample.ollamaModels,1)
+  assert.deepEqual(sample.failed,['tokens'])
+  assert.deepEqual(sample.quota.codex,[71])
+  await a.append({...sample,at:now-90000,bad:'private'})
+  await a.append({...sample,at:now-700000})
+  assert(!(await readFile(name(28),'utf8')).includes('private'))
+  await writeFile(name(29),'garbage\n'+JSON.stringify({...sample,bad:'private',cpuPct:'private'})+'\n{"incomplete":')
+  const found=await a.window(now-1000,now)
+  assert.equal(found.rows.length,2)
+  assert.equal(found.gaps.length,1)
+  assert(!JSON.stringify(found).includes('private'))
+  assert.equal(found.rows[1].cpuPct,null)
+ }finally{await rm(root,{recursive:true,force:true})}
+})
+test('MCP denies untrusted origins, requests without a key, extra parameters and mutation',async()=>{
+ const token='unit-test-only'
+ const s=await listenLocal({port:0,token,version:'1.7.2',current:()=>({cpuPct:50}),history:async()=>null,access(){}})
+ try{
+  const send=(name,args={},headers={})=>fetch(s.url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json',...headers},body:JSON.stringify({jsonrpc:'2.0',id:8,method:'tools/call',params:{name,arguments:args}})})
+  assert.equal((await send('ai_usage_status',{},{AuthorizationX:'wrong',authorization:''})).status,401)
+  assert.equal((await send('ai_usage_status',{},{origin:'null'})).status,403)
+  assert.equal((await send('ai_usage_status',{},{'mcp-protocol-version':'invalid'})).status,400)
+  assert.equal((await (await send('ai_usage_status')).json()).result.structuredContent.cpuPct,50)
+  for(const [tool,args] of [['delete',{}],['ai_usage_status',{file:'x'}],['ai_usage_history',{at:'invalid'}]]){
+   assert.equal((await (await send(tool,args)).json()).error.code,-32602)
+  }
+  assert.equal((await (await send('ai_usage_history')).json()).result.isError,true)
+ }finally{s.stop()}
+ await assert.rejects(fetch(s.url))
+})
+
+import {annotate} from '../dist/main/deluxe-history.js'
+test('incident markers distinguish missing readings from empty memory and ignore comparisons across gaps',()=>{
+ const row={at:1000,kind:'start',running:2,failed24h:0,failed:[],ramFreeMiB:1000,vramFreeMiB:780,ollamaModels:1}
+ const low={...row,at:16000,kind:'sample',running:1,failed24h:1,failed:['gpu'],ramFreeMiB:null,vramFreeMiB:0,ollamaModels:null}
+ const marks=annotate([row,low,{...low,at:31000},{...row,at:46000,kind:'sample'},{...low,kind:'sample',at:121000}])
+ assert.deepEqual(marks[0].events,['start'])
+ assert.deepEqual(marks[1].events,['missing:gpu','running:2→1','failed24h:+1','offline:ollamaModels','vramBelow512MiB'])
+ assert.deepEqual(marks[2].events,['restored:gpu','running:1→2','online:ollamaModels','vramRecovered'])
+ assert.deepEqual(marks[3].events,['gap','missing:gpu','vramBelow512MiB'])
+})
+
+import {isLocalVoice,localSpeech} from '../dist/main/deluxe-speech.js'
+test('alarm voice names preserve the selected system speaker and reject malformed IDs',async()=>{
+ const voice='win:MSTTS_V110_jaJP_IchiroM'
+ const a={time:'09:00',repeat:'daily',voice,phrase:'時間です'}
+ assert(isLocalVoice(voice))
+ assert.equal(normalizeAlarm(a,1).voice,voice)
+ assert.equal(normalizeAlarm({...a,phrase:' '},1),null)
+ for(const value of ['win:', 'win:../../test', 'win:x;name','win:a\\b',42,{},'unknown']){
+  assert.equal(isLocalVoice(value),false)
+  assert.equal(normalizeAlarm({...a,voice:value},1),null)
+ }
+ assert.equal(await localSpeech({voice,text:'x'.repeat(101)},1),null)
+ assert.equal(await localSpeech({voice:'win:invalid',text:''},1),null)
+ assert.equal(normalizeAlarm({...a,voice:'mini'},1).voice,'mini')
+})

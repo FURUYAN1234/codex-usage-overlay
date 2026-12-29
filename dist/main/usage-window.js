@@ -5,7 +5,7 @@ import {USAGE_APP_TITLE} from '../monitor/account-usage.js';
 
 const directory=path.dirname(fileURLToPath(import.meta.url));
 export const FULL_BOUNDS={width:500,height:760,minWidth:420,minHeight:220};
-export const MINI_BOUNDS={width:830,height:94,minWidth:340,minHeight:94};
+export const MINI_BOUNDS={width:830,height:131,minWidth:340,minHeight:131};
 
 function workAreaFor(win){
   if(win&&!win.isDestroyed()){
@@ -42,7 +42,7 @@ export function applyWindowMode(win,miniMode,preferredFullHeight,visibleCount=4)
   if(miniMode){
     const width=Math.min(miniWidthForCount(visibleCount),area.width);
     const height=Math.min(MINI_BOUNDS.height,area.height);
-    win.setMinimumSize(Math.min(240,width),Math.min(MINI_BOUNDS.minHeight,height));
+    win.setMinimumSize(Math.min(340,width),Math.min(MINI_BOUNDS.minHeight,height));
     const rightEdge=current.x+current.width;
     const nextX=Math.max(area.x,Math.min(area.x+area.width-width,rightEdge-width));
     const nextY=Math.max(area.y,Math.min(area.y+area.height-height,current.y));
@@ -60,7 +60,7 @@ export function applyWindowMode(win,miniMode,preferredFullHeight,visibleCount=4)
   }
 }
 
-export function createUsageWindow(config){
+export function createUsageWindow(config,startHidden=false){
   const area=screen.getPrimaryDisplay().workArea;
   const mini=Boolean(config.ui?.miniMode);
   const spec=mini?MINI_BOUNDS:FULL_BOUNDS;
@@ -91,6 +91,6 @@ export function createUsageWindow(config){
   win.webContents.on('will-navigate',event=>event.preventDefault());
   win.webContents.session.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));
   win.loadFile(path.join(directory,'..','renderer','usage.html'));
-  win.once('ready-to-show',()=>win.show());
+  if(!startHidden)win.once('ready-to-show',()=>win.show());
   return win;
 }

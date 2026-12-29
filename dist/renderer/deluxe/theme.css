@@ -1,0 +1,60 @@
+/* Keep the dashboard and its live activity visualization in one palette. */
+:root[data-theme=light]{
+ color-scheme:light;--panel:#fff;--bg:#eff4fa;--line:#cfdeeb;--dim:#476079;
+ --text:#142a43;--cyan:#00738e;--mint:#08725e;--purple:#6950bd
+}
+:root[data-theme=dark]{color-scheme:dark}
+html[data-theme=light] body:not(.alertBody){background:#edf3fa;color:#142a43}
+[data-theme=light] main>section:not(.core),[data-theme=light] #detail,[data-theme=light] .guideDialog,[data-theme=light] .guideHead{background:white;border-color:#ccdae9;color:#18334d;box-shadow:0 4px 14px #263b530b;scrollbar-color:#b6ccdf white}
+[data-theme=light] .core{color:var(--text);background:radial-gradient(ellipse at 50% 40%,#dcefff,#f8fbff 68%,#fff);border-color:#c6d9ec;box-shadow:0 4px 14px #263b530b}
+[data-theme=light] :is(#activity div,.engine small,.core .side small){color:#435f7c}
+[data-theme=light] .engine{color:#152c44}
+[data-theme=light] #activity:hover{background:#e0eefb}
+[data-theme=light] .zone{background:#dbedf8;border-color:#b4d3e6;color:#08556a}
+[data-theme=light] #turnStats span:nth-child(3) b{color:#a65b12}
+[data-theme=light] #turnStats span:nth-child(4) b{color:#b82a48}
+[data-theme=light] #pcDrawer details{background:#f5f9fe}
+[data-theme=light] #pcDrawer .item b{color:#085b75}
+[data-theme=light] :is(.titlebar,.commonBar,.mini-bar,.modeBar,.titlebar .win-ctrl,.titlebar #app-version){background:#e1ecf6;color:#183c5d;border-color:#bfccdc}
+[data-theme=light] :is(.modeBar button,.commonTool,nav button,.controls button,#close,#private,#contents button,.more,#nextHoliday,#cacheToggle,.guideDialog button,.mini-gauge,#pin[aria-pressed],#mini-pin[aria-pressed]){color:#24516e;background:#f4f8fc;border-color:#c0d2e1}
+[data-theme=light] :is(.modeBar button[aria-current],.day.now,.alarmTabs button[aria-pressed=true],#contents #applyPrefs,.alarmDialog button[type=submit],#pin[aria-pressed=true],#mini-pin[aria-pressed=true],#cacheToggle[aria-pressed=true]){background:#006c85;color:white;border-color:#006479}
+[data-theme=light] :is(button,.commonTool):not(:disabled):hover{background:#d4eaf8;color:#123c50}
+[data-theme=light] :is(.mini-heading,.mini-model,.mini-empty,.mini-row,.mini-row strong,#date,.month strong,.limit,.ranking,.dayBar b,#split b,#turnChart span b,.metric small,.metric label,.sensor span,.guideDialog p,.guideDialog label,.guideDialog strong){color:#334e68}
+[data-theme=light] .mini-row[data-level=danger] strong,[data-theme=light] .limit b.low{color:#b02e44}
+[data-theme=light] .mini-row[data-level=warning] strong{color:#95540c}
+[data-theme=light] :is(.day,.day:not(.now)){color:#18354e}
+[data-theme=light] .day.sat:not(.now){color:#125fbd}
+[data-theme=light] :is(.day.sun:not(.now),.day.holiday:not(.now),.holidayName){color:#b6294c}
+[data-theme=light] .day.now{color:white}
+[data-theme=light] .day.now:after{background:white}
+[data-theme=light] :is(.gauge,.diskTrack,.dayBar>span,.guideTitle){background-color:#e1ecf5;color:#155c7b}
+[data-theme=light] :is(.provider+.provider,.metric+.metric,#events,.guidePair,.alarmRows>div,.guideHead){border-color:#d2e1ee}
+[data-theme=light] :is(.prefs select,.alarmDialog form input,.alarmDialog form select){color-scheme:light;background:#f4f8fb;color:#18344f;border-color:#c8d7e6}
+[data-theme=light] .guideDialog{color-scheme:light}
+[data-theme=light] .guideDialog::backdrop,[data-theme=light] #detail::backdrop{background:#18345052}
+[data-theme=light] :is(.mini-bar,.mini-chips){scrollbar-color:#94abc4 #e1ecf6}
+[data-theme=dark] body:not(.alertBody):has(#full-header){background:#080f1c;color:#e3f2ff}
+[data-theme=dark] :is(.provider-section,.menu-popover,.langRow select,.credit-card,.notice-box,.claude-guide,.claude-step,.login-btn,.order-btn,.cancel-btn,.collapse-btn,body:has(#full-header) footer){background:#101e31;border-color:#2a4057;color:#ebf6ff}
+[data-theme=dark] :is(.menu-item,.quota h2,.credit-card h2,.bucket-title,.mini-row,.claude-guide-lead,.credit-value,.collapsed-summary .chip-val,.claude-step-num){color:#daeaff}
+[data-theme=dark] :is(.provider-meta,.menu-group-label,.menu-note,.googleHint,.remaining,.reset,.availability,.credit-note,.login-status,.interval,body:has(#full-header) footer p,.collapsed-summary){color:#a8bfd9}
+[data-theme=dark] :is(.menu-item:not(#menuApply):hover,.login-btn:hover,.order-btn:hover,.collapse-btn:hover,.menu-item[aria-checked=true],.track,.menu-sep){background:#253d55;color:#d5f8ff}
+[data-theme=dark] .quota:not([data-level=warning]):not([data-level=danger]) .amount{color:#78def1}
+[data-theme=dark] :is(.error,.quota[data-level=danger] .amount){color:#ff98aa}
+[data-theme=dark] .quota[data-level=warning] .amount{color:#ffca73}
+html .alertBody{color-scheme:dark}
+
+[data-theme=light] .provider .row .symbol,[data-theme=light] .limit b:not(.low),[data-theme=light] .ranking b,[data-theme=light] .metric b{color:#10576e}
+[data-theme=light] .limit b.low{color:#b72a3a}
+[data-theme=light] .metric:nth-child(2) b{color:#6450b4}
+[data-theme=light] .metric:nth-child(3) b{color:#11755c}
+[data-theme=light] .metric:nth-child(4) b{color:#245cb4}
+[data-theme=light] .quota .row small,[data-theme=light] .rank,[data-theme=light] .ends{color:#465f79}
+[data-theme=light] .ranking b,[data-theme=light] .metric b,[data-theme=light] .limit b{filter:none}
+
+html[data-theme=light] #zone{background:#daedf7;color:#0a596e;border-color:#bbd1e3}
+html[data-theme=light] .provider{border-color:transparent;background:none}
+html[data-theme=light] .provider+.provider{border-top-color:var(--line)}
+html[data-theme=light] .provider:hover{background:#e6f1fc}
+
+[data-theme=light] #panels,[data-theme=light] .panelMenu{background:#f9fcff;color:var(--text);border-color:var(--line)}
+[data-theme=light] .panelMenu .apply{background:#006c85;color:white}

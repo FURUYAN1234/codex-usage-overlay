@@ -1,3 +1,5 @@
+import {createAlarms} from './deluxe-alarms.js';
+import {createDeluxe} from './deluxe-window.js';
 import {readGrokUsage,normalizeGrokUsage,grokRefreshResult,GROK_TIMEOUT_MS,GROK_STARTUP_TIMEOUT_MS,GROK_RETRY_MS} from '../monitor/grok-usage.js';
 import {findUpdate,prepareUpdate,acknowledgeUpdate,releases} from './app-update.js';
 import {app,dialog,clipboard,ipcMain,Menu,nativeImage,shell,Tray,globalShortcut} from 'electron';
@@ -7,7 +9,7 @@ import {access,writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import chokidar from 'chokidar';
-import {getConfig,normalizeCollapsed,normalizeProviderOrder,PROVIDER_IDS,updateConfig} from '../config/store.js';
+import {standalone,previewProfile,getConfig,normalizeCollapsed,normalizeProviderOrder,PROVIDER_IDS,updateConfig} from '../config/store.js';
 import {normalizeUsage,readAccountUsage,USAGE_APP_TITLE,UsageReadError,usageErrorMessage} from '../monitor/account-usage.js';
 import {
   antigravityErrorMessage,
@@ -37,12 +39,15 @@ import {
 } from '../monitor/claude-usage.js';
 import {pickTraySummary,renderTrayBitmap} from './tray-badge.js';
 import {createLoginManager} from './provider-login.js';
-import {applyWindowMode,createUsageWindow,fitFullWindowHeight} from './usage-window.js';
+import {applyWindowMode,createUsageWindow,fitFullWindowHeight,MINI_BOUNDS} from './usage-window.js';
 
 if(process.env.CODEX_USAGE_USER_DATA_DIR){
   app.setPath('userData',process.env.CODEX_USAGE_USER_DATA_DIR);
 }
 
+let deluxe;
+const deluxeTest=Boolean(process.env.CODEX_USAGE_DELUXE_QA && (process.env.CODEX_USAGE_USER_DATA_DIR||previewProfile));
+const startDeluxe=process.argv.includes('--deluxe')||previewProfile||standalone;
 let grokRetryTimer,grokLoginRevision=0;
 let expiryTimer,lastClaudeKind;
 let win,tray,codexTimer,agTimer,museTimer,grokTimer,claudeWatcher,claudeWatchDebounce,claudeUpdateController;
@@ -151,6 +156,7 @@ function updateTrayAndTitle(){
 }
 
 function publish(){
+  deluxe?.publish();
   if(win&&!win.isDestroyed()&&!win.webContents.isDestroyed()&&!win.webContents.isCrashed()){
     const view=recoveryView(state,activeRecovery);
     lastClaudeKind=view.recovery.claude;
@@ -576,8 +582,8 @@ async function refreshAll(){
 }
 
 const currentMainDir=path.dirname(fileURLToPath(import.meta.url));
-const MANUAL_PDF_FILENAME='AI_Usage_Manual_JA.pdf';
-const MANUAL_PDF_FALLBACK_URL='https://github.com/FURUYAN1234/codex-usage-overlay/blob/main/docs/AI_Usage_Manual_JA.pdf';
+const MANUAL_PDF_FILENAME='AI_Usage_Manual_JA_EN.pdf';
+const MANUAL_PDF_FALLBACK_URL='https://github.com/FURUYAN1234/codex-usage-overlay/blob/main/docs/AI_Usage_Manual_JA_EN.pdf';
 
 async function resolveWindowsPdfBrowser(){
   if(process.platform!=='win32')return null;
@@ -762,6 +768,7 @@ function openAppMenu(){
 }
 
 function showAndFocusWindow(){
+  if(deluxe?.window){deluxe.close('normal');return}
   if(!win||win.isDestroyed())return;
   if(win.webContents.isCrashed())win.webContents.reload();
   if(win.isMinimized())win.restore();
@@ -770,23 +777,34 @@ function showAndFocusWindow(){
 }
 
 function toggleWindowVisibility(){
+  if(deluxe?.window){deluxe.close('hide');return}
   if(!win||win.isDestroyed())return;
   if(win.isMinimized()||!win.isVisible())showAndFocusWindow();
   else win.hide();
 }
 
+let trayLanguage='ja';
+function localMenu(rows){
+  return rows.map(row=>({...row,...(row.label?{label:row.label.split(' / ')[trayLanguage==='en'?0:1]||row.label}:{}),...(row.submenu?{submenu:localMenu(row.submenu)}:{})}));
+}
+function showMode(mode){
+  if(deluxe?.window){deluxe.close(mode);return}
+  if(state.ui.miniMode!==(mode==='mini'))toggleMiniMode();
+  showAndFocusWindow();
+}
 function rebuildTray(){
   if(!tray||tray.isDestroyed())return;
-  tray.setContextMenu(Menu.buildFromTemplate([
-    {label:'Show usage / 残量を表示',click:showAndFocusWindow},
-    {label:'Mini mode / 小型モード',type:'checkbox',checked:state.ui.miniMode,click:toggleMiniMode},
+  tray.setContextMenu(Menu.buildFromTemplate(localMenu([
+    {label:'Mini / 小型',click:()=>showMode('mini')},
+    {label:'Standard / 標準',click:()=>showMode('normal')},
+    {label:'Deluxe / デラックス',click:()=>deluxe.open()},
     {label:'Refresh now / 今すぐ更新',click:()=>void refreshAll()},
     ...buildCommonMenuItems(),
     {label:'Always on top / 常に手前に表示',type:'checkbox',checked:state.pinned,click:togglePin},
     {label:'Center window / 画面中央に戻す',click:()=>{if(win.isMinimized())win.restore();win.center();win.show();win.focus();}},
     {type:'separator'},
     {label:'Quit / 終了',click:()=>app.quit()}
-  ]));
+  ])));
 }
 
 async function verifyOnce(){
@@ -829,6 +847,12 @@ async function verifyOnce(){
       :liveGrok?.status==='signed-out'||liveGrok?.status==='missing';
     const museMatches=page=>{
       const data=state.muse.data;
+      // A first-use CLI may explicitly report server_sent_no_usage. Require the
+      // matching empty state and recovery control. Never count it as a quota read.
+      if(data?.status==='pending')return data.reason==='server_sent_no_usage'&&
+        !state.muse.error&&data.buckets.length===0&&page.museNumbers.length===0&&
+        page.text.includes('利用枠の反映待ち')&&page.text.includes('残量を復旧')&&
+        !page.text.includes('Museにログイン')&&!page.text.includes('未契約');
       if(data?.status!=='ready')return false;
       const numbers=data.buckets.flatMap(b=>[b.primary,b.secondary].filter(Boolean)).map(b=>fmt(b.remainingPercent));
       return numbers.length>0&&page.museNumbers.join(',')===numbers.join(',')&&(!data.plan||page.text.includes(data.plan));
@@ -836,7 +860,10 @@ async function verifyOnce(){
     checks.liveMuse=museMatches(ui);
     checks.liveLayout=!ui.overflow&&!ui.refreshDisabled&&ui.order.join(',')==='codex,antigravity,muse,claude,grok';
 
-    checks.versionAndManual=ui.text.includes('v'+app.getVersion())&&ui.text.includes('マニュアル');
+    checks.versionAndManual=ui.text.includes('v'+app.getVersion())&&await win.webContents.executeJavaScript(`(()=>{
+      const b=document.querySelector('#manual');
+      return b.getBoundingClientRect().width>0&&b.getAttribute('aria-label')==='マニュアル'&&!b.disabled;
+    })()`);
     checks.appUpdatesMenu=await win.webContents.executeJavaScript(`(()=>{
       const menu=document.querySelector('#app-menu'),check=document.querySelector('#menu-check-version'),automatic=document.querySelector('#menu-auto-install');
       menu.click();
@@ -845,6 +872,7 @@ async function verifyOnce(){
       return valid;
     })()`);
     const before={...successfulReads};
+    const previousMuseTime=state.muse.data?.updatedAt;
     const pressedAt=Date.now();
     await win.webContents.executeJavaScript("document.querySelector('#refresh').click()");
     await new Promise(resolve=>setTimeout(resolve,1600));
@@ -853,7 +881,10 @@ async function verifyOnce(){
     while(Object.values(inFlight).some(Boolean)&&Date.now()-pressedAt<GROK_STARTUP_TIMEOUT_MS+5000)await pause();
     await pause();
     ui=await inspect();
-    checks.liveManualRefresh=['codex','antigravity','grok','muse'].every(id=>successfulReads[id]>before[id])
+    const museUpdated=state.muse.data?.status==='pending'
+      ? Date.parse(state.muse.data.updatedAt)>=pressedAt&&state.muse.data.updatedAt!==previousMuseTime
+      : successfulReads.muse>before.muse;
+    checks.liveManualRefresh=museUpdated&&['codex','antigravity','grok'].every(id=>successfulReads[id]>before[id])
       &&museMatches(ui)&&!state.muse.error&&!state.muse.refreshing
       &&!ui.refreshDisabled&&!state.grok.refreshing&&!state.grok.error&&!state.error&&!state.antigravity.error;
     const liveState=structuredClone(state);
@@ -963,12 +994,14 @@ async function verifyOnce(){
     await win.webContents.executeJavaScript(`document.querySelector('#mini-toggle').click()`);await pause();
     const miniBounds=win.getBounds();
     ui=await inspect();
-    checks.miniMode=state.ui.miniMode===true&&ui.miniVisible&&miniBounds.height<=110&&ui.miniChips.length>=1&&!ui.overflow;
+    checks.miniMode=state.ui.miniMode===true&&ui.miniVisible&&Math.abs(miniBounds.height-MINI_BOUNDS.height)<=1&&ui.miniChips.length>=1&&!ui.overflow;
     const miniDetails=()=>win.webContents.executeJavaScript(`(()=>{
       const bar=document.querySelector('#mini-bar');
       const tiles=[...bar.querySelectorAll('.mini-gauge')];
       return {
-        brand:bar.querySelector('.mini-brand').innerText,
+        brand:document.querySelector('h1').firstChild.textContent.trim(),
+        modes:[...bar.querySelectorAll('#miniModes button')].map(n=>n.textContent).join(','),
+        manual:bar.querySelector('#mini-manual').getAttribute('aria-label'),
         names:tiles.map(t=>t.querySelector('.mini-name').innerText),
         values:tiles.map(t=>[...t.querySelectorAll('.mini-value')].map(v=>v.innerText)),
         fits:[bar,...bar.querySelectorAll('.mini-chips,.mini-gauge,.mini-group,.mini-row')].every(el=>
@@ -978,7 +1011,7 @@ async function verifyOnce(){
     ui=await fixture({...allFive,ui:{...allFive.ui,miniMode:true}});
     checks.miniSample=ui.miniChips.length===5&&ui.miniChips[4].includes('57%')&&!ui.overflow;
     const sample=await miniDetails();
-    checks.miniAllWindows=sample.fits&&sample.brand==='AI Usage'
+    checks.miniAllWindows=sample.fits&&sample.brand==='AI Usage'&&sample.modes==='小型,標準,デラックス'&&sample.manual==='マニュアル'
       &&sample.names.join(',')==='Codex,Antigravity,Muse Code,Claude Code,Grok Build'
       &&JSON.stringify(sample.values)===JSON.stringify([['72%','38%'],['86%','96%','100%','100%'],['82%','65%'],['76%','59%'],['57%']])
       &&ui.miniChips[0].includes('1,250.56')&&ui.miniChips[1].includes('Claude+GPT');
@@ -1010,8 +1043,9 @@ async function verifyOnce(){
     // 最前面 ON/OFF 表示切替と Windows 標準の最大化・元に戻す確認
     const pinBefore=state.pinned;
     await win.webContents.executeJavaScript(`document.querySelector('#pin').click()`);await pause();
-    const pinAfterText=await win.webContents.executeJavaScript(`document.querySelector('#pin').textContent`);
-    checks.pinToggle=state.pinned===!pinBefore&&pinAfterText.includes(state.pinned?'ON':'OFF');
+    const pinAfterText=await win.webContents.executeJavaScript("document.querySelector('#pin').title");
+    const pinPressed=await win.webContents.executeJavaScript("document.querySelector('#pin').getAttribute('aria-pressed')");
+    checks.pinToggle=state.pinned===!pinBefore&&pinPressed===String(state.pinned)&&pinAfterText.includes(state.pinned?'ON':'OFF');
     await win.webContents.executeJavaScript(`document.querySelector('#pin').click()`);await pause();
 
     await win.webContents.executeJavaScript(`document.querySelector('#maximize').click()`);await pause();
@@ -1072,7 +1106,7 @@ else{
   lifecycle('started');
   process.on('uncaughtExceptionMonitor',()=>lifecycle('uncaught-exception'));
   app.on('quit',(_event,code)=>lifecycle('quit',code));
-  app.on('second-instance',()=>showAndFocusWindow());
+  app.on('second-instance',(_,args)=>(standalone||previewProfile||args.includes('--deluxe'))?deluxe?.open():showAndFocusWindow());
   app.whenReady().then(()=>{
     const config=getConfig();
     collapsedTouched=normalizeCollapsed(config.ui.collapsedTouched);
@@ -1082,7 +1116,17 @@ else{
       miniMode:Boolean(config.ui.miniMode),
       login:{},canAutoUpdate:portable,autoInstall:config.autoInstallUpdates===true
     };
-    win=createUsageWindow(config);
+    win=createUsageWindow(config,startDeluxe||deluxeTest);
+    deluxe=createDeluxe({normal:win,read:()=>state,refreshAll,move:moveProvider,testing:deluxeTest,
+      restore:mode=>{
+        if(quitting||win.isDestroyed()||mode==='hide')return;
+        if(((mode==='normal'||mode==='settings')&&state.ui.miniMode)||(mode==='mini'&&!state.ui.miniMode))toggleMiniMode();
+        if(!deluxeTest)showAndFocusWindow();
+        if(mode==='settings')win.webContents.send('usage:open-settings');
+      }});
+    ipcMain.on('usage:language',(event,lang)=>{if(allowed(event)&&['ja','en'].includes(lang)){trayLanguage=lang;rebuildTray()}});
+    ipcMain.on('usage:deluxe',event=>{if(allowed(event))deluxe.open()});
+    const alarms=createAlarms(win,deluxe,deluxeTest);
     watchRenderer(win);
     state.pinned=win.isAlwaysOnTop();
     const initialBmp=renderTrayBitmap(null,'codex');
@@ -1141,11 +1185,13 @@ else{
     win.on('close',event=>{if(!quitting){event.preventDefault();win.hide();}});
     win.webContents.once('did-finish-load',()=>{
       publish();
-      startAppUpdates();
+      if(startDeluxe)deluxe.open();
+      if(deluxeTest)import('./deluxe-check.js').then(m=>m.verify(win,deluxe,()=>state,alarms));
+      else startAppUpdates();
       void refreshAll();
       void checkAntigravityAuthAndRefresh({forceWhenError:false});
     });
-    globalShortcut.register('CommandOrControl+Shift+U',toggleWindowVisibility);
+    if(!deluxeTest&&!previewProfile&&!standalone)globalShortcut.register('CommandOrControl+Shift+U',toggleWindowVisibility);
 
     // Refresh expiration UI without starting a CLI or making a request.
     expiryTimer=setInterval(()=>{if(!verifying&&!quitting&&recoveryKind(state,'claude')!==lastClaudeKind)publish();},30000);
@@ -1160,6 +1206,7 @@ else{
     if(quitting)return;
     event.preventDefault();
     quitting=true;
+    deluxe?.close('hide');
     lifecycle('before-quit');
     clearInterval(codexTimer);
     clearInterval(agTimer);

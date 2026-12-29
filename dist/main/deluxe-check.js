@@ -1,0 +1,379 @@
+import {app} from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+
+export async function verify(normal,deluxe,read,alarms){
+ const dir=process.env.CODEX_USAGE_DELUXE_QA;
+ fs.mkdirSync(dir,{recursive:true});
+ const file=path.join(dir,'checks.jsonl');
+ fs.writeFileSync(file,'');
+ const log=(...data)=>fs.appendFileSync(file,JSON.stringify(data)+'\n');
+ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const until=async (predicate,limit=10000)=>{
+   const start=Date.now();
+   while(!await predicate()){
+     if(Date.now()-start>limit)throw Error('timeout '+predicate.toString().slice(0,100));
+     await pause(250);
+   }
+ };
+ const js=(w,code)=>w.webContents.executeJavaScript(code);
+ const click=(w,id)=>js(w,"document.getElementById('"+id+"').click()");
+ const shot=async (w,k)=>{
+   await pause(750);w.webContents.invalidate();await w.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true});await pause(580);
+   const result=await js(w,'({width:innerWidth,height:innerHeight,body:[document.body.scrollWidth,document.body.scrollHeight],overflow:[...document.querySelectorAll("section,header,footer,#providers,.limit,.month,.ranking,#metrics,#daily,#engines,.mini-bar,.provider")].filter(x=>x.clientWidth&&(x.scrollWidth>x.clientWidth+1||x.scrollHeight>x.clientHeight+2)).map(x=>x.id||x.className)})');
+   log(k,result);
+   const img=await w.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true});
+   fs.writeFileSync(path.join(dir,k+'.png'),img.toPNG());
+   if(img.getSize().width>1600)fs.writeFileSync(path.join(dir,k+'-view.png'),img.resize({width:1600}).toPNG());
+   return result;
+ };
+ let pass=false;
+ try{
+   log('app',app.getVersion(),app.isPackaged);
+   normal.webContents.setBackgroundThrottling(false);
+   if(!deluxe.window){
+     await pause(900);await shot(normal,'normal');
+     await click(normal,'mini-toggle');await pause(450);
+     assert(read().ui.miniMode);await shot(normal,'mini');
+     await click(normal,'mini-deluxe');
+   }
+   await until(()=>deluxe.window);
+   let w=deluxe.window;
+   w.webContents.on('console-message',(_,level,message,line)=>{if(level>=2)log('renderer issue',line,message.slice(0,68))});
+   await until(()=>w.isFullScreen());
+   const inspect=()=>js(w,"({active:state.turns?.jobs?.length,pc:state.pc?.gpu?.name,events:state.calendar?.events.length,models:state.tokens?.models?.length,days:Object.keys(state.tokens?.days||{}).length,providers:document.querySelectorAll('.provider').length,limits:document.querySelectorAll('.limit').length,marks:document.querySelectorAll('.mark').length,months:document.querySelectorAll('.month').length,sync:state.calendar?.at,busy:state.refreshing,stale:state.calendarError})");
+   await pause(1500);
+   w.webContents.setAudioMuted(true);
+   const visible=await js(w,"$('private').getAttribute('aria-pressed')==='false'");log('titles-default',visible);assert(visible);
+   await js(w,"$('private').click()");await shot(w,'initial');
+   await until(async()=>{const s=await inspect();return s.busy===false&&s.limits>0&&s.sync&&await js(w,'state.system?.rx!=null')},85000);
+   assert(await js(w,"document.querySelectorAll('.holiday').length>0"));
+   const s=await inspect();log('live',s);
+   assert(await js(w,"$('private').getAttribute('aria-pressed')==='true'"));
+   assert(await js(w,"$('version').textContent.includes('"+app.getVersion()+"')"));
+   await pause(1150);
+   const full=await shot(w,'fullscreen');
+   assert(w.isFullScreen());assert.equal(s.providers,5);assert.equal(s.months,3);assert(s.events>0&&s.models>0&&s.pc&&s.active!=null);
+   assert(await js(w,"document.querySelector('.mark').click();dayEvents(selected).length===document.querySelectorAll('.agendaDay:first-child .event').length"));
+   assert(await js(w,"$('private').click();$('events').textContent.includes(dayEvents(selected)[0].title)"));
+   await js(w,"$('private').click();$('today').click();$('next').click();$('prev').click();$('today').click()");
+
+   const checkDays=async()=>{
+    const result=await js(w,"(()=>{const days=[...document.querySelectorAll('.agendaDay')];return {keys:days.map(e=>e.dataset.date),selected,counts:days.map(e=>e.querySelectorAll('.event').length),expected:days.map(e=>dayEvents(e.dataset.date).length),visible:days.every(e=>e.getBoundingClientRect().height>30&&e.scrollHeight<=e.clientHeight+2),private:$('private').getAttribute('aria-pressed')==='true'}})()")
+    assert.deepEqual(result.keys,[result.selected,new Date(Date.parse(result.selected)+86400000).toISOString().slice(0,10)])
+    assert.deepEqual(result.counts,result.expected);assert(result.visible);assert(result.private)
+    log('agenda-pair',result)
+   }
+   await checkDays()
+   await js(w,"document.querySelector('.day[data-key$=\"-31\"]')?.click()")
+   await checkDays();await click(w,'today')
+   const change=async (id,value)=>js(w,"{const el=$('"+id+"');el.value='"+value+"';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+   const modes=async(win,en=false)=>assert.equal(await js(win,"Array.from([...document.querySelectorAll('.modeBar')].find(x=>x.offsetWidth).children).map(b=>b.textContent).join('/')"),en?'Mini/Standard/Deluxe':'小型/標準/デラックス')
+   await modes(w)
+   const stats=await js(w,"({read:state.system.read,write:state.system.write,rx:state.system.rx,tx:state.system.tx,disks:state.system.drives.length,p95:state.turns.p95,median:state.turns.median,cpu:$('value2').textContent,gpu:$('value0').textContent})")
+   log('measurements',stats)
+   assert(stats.disks>=1&&stats.p95>=stats.median&&stats.median>0&&stats.rx>=0&&stats.tx>=0)
+   assert(/\.\d\d %$/.test(stats.cpu)&&/\.\d\d %$/.test(stats.gpu))
+   await click(w,'pcInfo')
+   assert(await js(w,"$('pcDrawer').querySelectorAll('details').length===4"))
+   const checkOverview=async name=>{
+    const layout=await shot(w,name);assert.deepEqual(layout.overflow,[])
+    const sizes=await js(w,"(()=>{const drawer=$('pcDrawer'),targets=[drawer,$('metrics'),...drawer.querySelectorAll('details,details>div,.item')];return {tables:drawer.querySelectorAll('details[open]').length,graphs:[...document.querySelectorAll('.metric canvas')].filter(x=>x.offsetHeight>0).length,overflow:targets.filter(x=>x.scrollWidth>x.clientWidth+2||x.scrollHeight>x.clientHeight+2).map(x=>[x.className,x.scrollWidth-x.clientWidth,x.scrollHeight-x.clientHeight]),end:drawer.getBoundingClientRect().bottom<=innerHeight}})()")
+    log('all-sensors',name,sizes);assert.equal(sizes.tables,4);assert.equal(sizes.graphs,4);assert(sizes.end);assert.deepEqual(sizes.overflow,[])
+   }
+   await checkOverview('overview')
+   assert(await js(w,"document.querySelectorAll('#engines .engine').length===4&&document.querySelector('#engines').innerText.includes('Strata')"))
+   await js(w,"document.querySelector('.system .fold').click()")
+   const folded=await shot(w,'folded')
+   assert.deepEqual(folded.overflow,[])
+   assert(await js(w,"!document.querySelector('.system').offsetWidth&&document.querySelector('.core').getBoundingClientRect().right>innerWidth*.94&&$('panels').innerText.includes('7/8')"))
+   await click(w,'panels');await shot(w,'panelMenu')
+   await js(w,"document.querySelector('.panelMenu .cancel').click()")
+   await until(()=>js(w,"!document.querySelector('.panelMenu')"))
+   assert(await js(w,"!document.querySelector('.system').offsetWidth"))
+   await click(w,'panels')
+   await js(w,"document.querySelectorAll('.panelMenu input')[2].click();document.querySelector('.panelMenu .apply').click()")
+   await until(()=>js(w,"!document.querySelector('.panelMenu')"))
+   assert(await js(w,"document.querySelector('.system').offsetWidth>0"))
+   log('reflow-and-strata',true)
+   await js(w,"$('pcDrawer').querySelector('summary').click()")
+   await shot(w,'pc');await click(w,'pcInfo')
+   await click(w,'settings');await change('language','en');await change('theme','light');await click(w,'close')
+   await modes(w);assert(await js(w,"!localStorage.theme"))
+   await click(w,'settings');await change('theme','light');await click(w,'applyPrefs')
+   assert(await js(w,"document.documentElement.dataset.theme==='light'"))
+   await shot(w,'light')
+   assert(await js(w,"(()=>{const grid=document.querySelector('main'),a=grid.firstElementChild,b=a.nextElementSibling,dt=new DataTransfer();a.querySelector('h2').dispatchEvent(new DragEvent('dragstart',{dataTransfer:dt}));b.dispatchEvent(new DragEvent('drop',{dataTransfer:dt}));b.querySelector('.fold').click();return b.classList.contains('folded')&&grid.firstElementChild===b&&JSON.parse(localStorage.panelOrder)[0]==='core'})()"))
+   await shot(w,'reordered');await click(w,'settings');await click(w,'layoutReset');await change('theme','dark');await click(w,'applyPrefs')
+   assert(await js(w,"document.querySelector('main').firstElementChild.classList.contains('quota')&&!document.querySelector('.folded')"))
+   log('cancel-theme-board',true)
+   const openDiag=async()=>{
+    await click(w,'diagPrefs')
+    await until(()=>js(w,"!!$('diagSave')&&!$('diagSave').disabled"))
+   }
+   const saveDiag=async()=>{
+    await click(w,'diagSave')
+    await until(()=>js(w,"!document.querySelector('.diagnostics')"))
+   }
+   await click(w,'settings')
+   await click(w,'panelPrefs')
+   await js(w,"document.querySelectorAll('.panelMenu input')[2].click();document.querySelector('.panelMenu .apply').click()")
+   assert(await js(w,"$('panelPrefs').innerText.includes('7/8')&&$('panels').innerText.includes('8/8')"))
+   await change('sleepMode','display')
+   await click(w,'close')
+   assert(await js(w,"deluxe.alarms('sleepMode').then(v=>!v.active&&v.mode==='off')"))
+   await click(w,'settings')
+   assert(await js(w,"$('panelPrefs').innerText.includes('8/8')"))
+   await click(w,'panelPrefs')
+   await js(w,"document.querySelectorAll('.panelMenu input')[2].click();document.querySelector('.panelMenu .apply').click()")
+   await click(w,'applyPrefs')
+   assert(await js(w,"$('panels').innerText.includes('7/8')&&!document.querySelector('.system').offsetWidth"))
+   await click(w,'panels')
+   await js(w,"document.querySelector('.panelMenu .selectAll').click();document.querySelector('.panelMenu .apply').click()")
+   await click(w,'settings')
+   log('settings-size',await js(w,"[$('panelPrefs').innerText,$('detail').scrollHeight,$('detail').clientHeight]"))
+   await shot(w,'panelSettings')
+   assert(await js(w,"$('panelPrefs').innerText.includes('8/8')&&$('detail').scrollHeight<=$('detail').clientHeight+2"))
+   log('panel-settings-cancel-apply',true)
+   await openDiag()
+   assert(await js(w,"!$('logOpt').checked&&!$('mcpOpt').checked&&$('copyConfig').disabled"))
+   await click(w,'mcpOpt');await click(w,'diagClose')
+   await until(()=>js(w,"!document.querySelector('.diagnostics')"))
+   assert(!deluxe.testConnection())
+   await openDiag();await click(w,'logOpt');await saveDiag()
+   assert(!deluxe.testConnection())
+   await openDiag()
+   await click(w,'timeline')
+   await until(()=>js(w,"!!document.querySelector('.traceView tbody tr td.meter')"))
+   await shot(w,'timeline')
+   assert(await js(w,"document.querySelector('[data-trace=changes]').click();document.querySelector('.traceView tbody').innerText.includes('記録開始')"))
+   await js(w,"document.querySelector('[data-trace=warnings]').click();$('traceClose').click()")
+   log('timeline-filters',true)
+   await click(w,'copyReport')
+   await until(()=>js(w,"$('diagResult').textContent.includes('コピー')"))
+   await click(w,'mcpOpt');await saveDiag()
+   await until(()=>deluxe.testConnection())
+   const {url,headers}=deluxe.testConnection()
+   const rpc=async(method,params={},notify=false)=>{
+    const r=await fetch(url,{method:'POST',headers:{...headers,'content-type':'application/json',accept:'application/json, text/event-stream'},
+      body:JSON.stringify({jsonrpc:'2.0',...(!notify?{id:1}:{}),method,params})})
+    assert.equal(r.status,notify?202:200)
+    if(!notify)return (await r.json()).result
+   }
+   assert.equal((await fetch(url)).status,401)
+   assert.equal((await fetch(url,{headers:{...headers,Origin:'https://invalid.example'}})).status,403)
+   assert.equal((await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'qa',version:'1'}})).serverInfo.version,app.getVersion())
+   await rpc('notifications/initialized',{},true)
+   assert.equal((await rpc('tools/list')).tools.length,2)
+   const metrics=(await rpc('tools/call',{name:'ai_usage_status'})).structuredContent
+   assert(metrics.ramMiB>0&&metrics.vramMiB>0&&Array.isArray(metrics.failed))
+   const report=(await rpc('tools/call',{name:'ai_usage_history'})).structuredContent
+   assert(report.rows.length&&report.rows[0].ramMiB>0)
+   await openDiag();await shot(w,'diagnostics')
+   assert(await js(w,"!$('copyConfig').disabled&&$('mcpState').textContent.includes('最終アクセス')"))
+   await click(w,'logOpt');await saveDiag()
+   assert((await rpc('tools/call',{name:'ai_usage_history'})).isError)
+   await openDiag();await click(w,'mcpOpt');await saveDiag()
+   assert(!deluxe.testConnection())
+   await assert.rejects(fetch(url,{headers}))
+   log('diagnostics-local-report-mcp-off-on-off',true)
+   await click(w,'close')
+
+   await click(w,'runInfo');await shot(w,'runs');await click(w,'close')
+   await click(w,'settings');await shot(w,'settings')
+   await change('era','japanese');await change('weekday','en');await change('hour12','true')
+   await click(w,'applyPrefs')
+   assert(await js(w,"$('months').textContent.includes('令和')&&$('months').textContent.includes('Sun')&&/[AP]M/.test($('clock').textContent)"))
+   assert(await js(w,"document.querySelector('.holiday').click();!!document.querySelector('.holidayName')"))
+   await shot(w,'holiday')
+   await click(w,'today')
+   await click(w,'settings');await change('language','en');await change('era','gregory');await click(w,'applyPrefs')
+   await modes(w,true)
+   log('en-visible',await js(w,"document.body.innerText.split('\\n').filter(text=>/[ぁ-龥]/.test(text)).map(text=>text.slice(0,32)).slice(0,15)"))
+   await checkDays();await shot(w,'english')
+   assert(await js(w,"!/[ぁ-龥]/.test(document.body.innerText)"));
+   await click(w,'zone');await change('timeZone','America/New_York');await click(w,'applyPrefs')
+   await until(()=>js(w,"state.calendar?.zone==='America/New_York'"),75000)
+   await checkDays()
+   log('zone',await js(w,"[state.calendar.zone,state.calendar.events.length,$('date').textContent,$('clock').textContent]"))
+   await click(w,'settings');await change('timeZone','auto');await change('hour12','false');await change('weekday','ja');await change('language','ja');await click(w,'applyPrefs')
+   await until(()=>js(w,"state.calendar?.zone===Intl.DateTimeFormat().resolvedOptions().timeZone"),75000)
+   await click(w,'manual')
+   assert.equal(await js(w,"document.querySelectorAll('.guideDialog .guidePair').length"),32)
+   await shot(w,'manual')
+   await js(w,"document.querySelector('.guideDialog').close()")
+   await click(w,'alarm')
+   await js(w,"$('voicePreview').click()")
+   await until(()=>js(w,"!!document.body.dataset.voice"))
+   await js(w,"$('voicePreview').click()")
+   assert(await js(w,"$('voicePreview').textContent.includes('声を聴く')"))
+   assert.deepEqual(await js(w,"deluxe.alarms('sleepMode','alarms')"),{mode:'alarms',active:false,kind:null})
+   await click(w,'countdown')
+   await js(w,"document.querySelectorAll('.duration input').forEach(e=>e.value=0);document.querySelector('.alarmDialog form').requestSubmit()")
+   assert(await js(w,"!!$('audioStatus').textContent"))
+   await js(w,"document.querySelectorAll('.duration input')[2].value=4;document.querySelector('.alarmDialog form').requestSubmit()")
+   await until(()=>js(w,"!$('nextAlert').hidden&&$('nextAlert').textContent.includes('あと')"))
+   assert(await js(w,"deluxe.alarms('sleepMode').then(v=>v.active&&v.kind==='prevent-app-suspension')"))
+   await shot(w,'timerRunning')
+   await until(()=>alarms.popup,8500)
+   await until(()=>js(alarms.popup,"document.body.dataset.signal==='ok'"))
+   await click(alarms.popup,'stop');await until(()=>!alarms.popup)
+   await js(w,"deluxe.alarms('list').then(rows=>deluxe.alarms('delete',rows[0].id))")
+   await js(w,"document.querySelector('.alarmDialog').close()")
+   await until(()=>js(w,"$('nextAlert').hidden"))
+   assert(await js(w,"deluxe.alarms('sleepMode').then(v=>!v.active)"))
+   assert(await js(w,"deluxe.alarms('sleepMode','display').then(v=>v.active&&v.kind==='prevent-display-sleep')"))
+   assert(await js(w,"deluxe.alarms('sleepMode','off').then(v=>!v.active)"))
+   log('timer-alert-stop',true);log('next-alert-sleep-release-voice',true)
+   await click(w,'alarm')
+   await until(()=>js(w,"$('voice').dataset.ready==='yes'"),12000)
+   const installed=await js(w,"Array.from($('voice').options).map(o=>o.value).filter(id=>id.startsWith('win:'))")
+   log('windows-voices',installed.length)
+   assert(await js(w,"$('listen').innerText.includes('通知音を聴く')&&!$('listen').hidden"))
+   await change('voice','full')
+   assert(await js(w,"$('listen').innerText.includes('通知音 → 声')"))
+   await change('sequence','voiceFirst')
+   assert(await js(w,"$('listen').innerText.includes('声 → 通知音')"))
+   await change('sequence','voiceOnly')
+   assert(await js(w,"$('listen').hidden&&$('previewHint').innerText.includes('声のみ')"))
+   await change('sequence','toneFirst')
+   await change('voice','off');await change('tone','off')
+   assert(await js(w,"$('listen').hidden&&$('previewHint').innerText.includes('画面のみ')"))
+   await change('tone','pulse')
+   log('preview-labels',true)
+   await js(w,"$('phrase').value='そろそろ休憩しましょう。'")
+   const voices=['mini','mid','full',...installed]
+   for(const voice of voices){
+    assert.equal(await js(w,"document.querySelectorAll('#voice').length"),1)
+    await change('voice',voice)
+    assert.equal(await js(w,"$('voice').value"),voice)
+    await until(()=>js(w,"!$('listen').disabled"))
+    await w.webContents.executeJavaScript("delete document.body.dataset.signal;delete document.body.dataset.voice;$('listen').click()",true)
+    await until(()=>js(w,"!!document.body.dataset.voice||!!$('audioStatus').textContent"),15000)
+    const check=await js(w,"({voice:document.body.dataset.voice,error:$('audioStatus').textContent})")
+    log(voice+'-voice',check);assert(Number(check.voice)>3000)
+    await until(()=>js(w,"document.body.dataset.signal==='ok'"))
+    if(voice===installed[0])await shot(w,'voicePicker')
+    const pcm=await js(w,"Array.from(window.qaVoice,v=>Math.round(Math.max(-1,Math.min(1,v))*32767))")
+    const samples=Buffer.from(Int16Array.from(pcm).buffer)
+    const h=Buffer.from('524946460000000057415645666d74201000000001000100c05d000080bb0000020010006461746100000000','hex')
+    h.writeUInt32LE(samples.length+36,4);h.writeUInt32LE(samples.length,40)
+    fs.writeFileSync(path.join(dir,voice.replace(':','-')+'.wav'),Buffer.concat([h,samples]))
+   }
+   assert.equal(await js(w,"deluxe.alarms('list').then(r=>r.length)"),0)
+   if(installed.length){
+    const expected=await js(w,"$('voice').selectedOptions[0].textContent")
+    await js(w,"$('countdown').click();document.querySelectorAll('.duration input').forEach((input,i)=>input.value=i===2?2:0);$('sequence').value='voiceOnly';$('sequence').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('.alarmDialog form').requestSubmit()")
+    await until(()=>js(w,"!!document.querySelector('.alarmRows strong')"))
+    assert((await js(w,"document.querySelector('.alarmRows').textContent")).includes(expected))
+    await until(()=>alarms.popup,8500)
+    await until(()=>js(alarms.popup,"document.body.dataset.signal==='ok'&&!!document.body.dataset.voice"),15000)
+    assert.equal(await js(alarms.popup,"deluxe.alarms('ringing').then(r=>r[0].voice)"),installed.at(-1))
+    await click(alarms.popup,'stop');await until(()=>!alarms.popup)
+    await js(w,"deluxe.alarms('list').then(r=>deluxe.alarms('delete',r[0].id))")
+    await js(w,"document.querySelector('.alarmDialog').close()")
+    await click(w,'alarm');await change('voice','full')
+    log('windows-timer-matched',true)
+   }
+   await change('tone','echo')
+   await js(w,"{const now=new Date(Date.now()+60000);document.querySelector('.alarmDialog input[type=time]').value=[now.getHours(),now.getMinutes()].map(k=>String(k).padStart(2,'0')).join(':');document.querySelector('.alarmDialog form').requestSubmit()}")
+   await until(()=>js(w,"!!document.querySelector('.alarmRows strong')"))
+   await shot(w,'alarm')
+   await js(w,"document.querySelector('.dismiss').click()")
+   await until(()=>alarms.popup,70000)
+   const popup=alarms.popup
+   await until(()=>js(popup,"document.body.dataset.signal==='ok'&&!!document.body.dataset.voice"),12500)
+   assert(await js(w,"document.body.classList.contains('ringing')"))
+   await shot(popup,'ring');await shot(w,'alert')
+   await click(popup,'snooze');await until(()=>!alarms.popup)
+   const saved=await js(w,"deluxe.alarms('list').then(rows=>rows[0])")
+   assert(saved.snooze>Date.now()&&saved.snooze<=Date.now()+300000)
+   if(!process.env.AI_USAGE_QA_SNOOZE)await js(w,"deluxe.alarms('delete','"+saved.id+"')")
+   log('snooze-due',new Date(saved.snooze).toISOString())
+   log('alarm-scheduled-signal-snooze',true)
+
+   const before=await js(w,"$('tokenCount').title");
+   await click(w,'cacheToggle');
+   assert(await js(w,"excludeCache&&$('tokenCount').title===number(state.tokens.categories.input+state.tokens.categories.output)"));
+   await click(w,'cacheToggle');
+   assert.equal(before,await js(w,"$('tokenCount').title"));
+   log('cache-filter',true);
+   for(const id of ['modelRows','tokenBtn','activity','q_codex','screens']){
+     await click(w,id);
+     await until(()=>js(w,"$('detail').open"));
+     await click(w,'close');
+   }
+   await js(w,"window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+   await until(()=>!w.isFullScreen());await pause(500);
+   const results=[full];
+   for(const [name,width,height] of [['desktop',1980,1080],['large',2560,1440],['small',1380,820],['narrow',660,840]]){
+     w.setContentSize(width,height);results.push(await shot(w,name));
+     if(width>=1980){await click(w,'pcInfo');await checkOverview(name+'All');await click(w,'pcInfo')}
+   }
+   await js(w,"$('motion').click()");
+   const still=await js(w,"$('field').toDataURL().slice(-9000)");await pause(350);
+   assert.equal(still,await js(w,"$('field').toDataURL().slice(-9000)"));
+   await click(w,'motion');await pause(400);assert(still!==await js(w,"$('field').toDataURL().slice(-9000)"));
+   const first=read().ui.providerOrder[0],second=read().ui.providerOrder[1];
+   await click(w,'q_'+second);await click(w,'up');await until(()=>read().ui.providerOrder[0]===second);
+   await click(w,'q_'+second);await click(w,'down');await until(()=>read().ui.providerOrder[0]===first);
+   await click(w,'normal');await until(()=>!deluxe.window&&!read().ui.miniMode);
+   await modes(normal);
+   const standard=await shot(normal,'returned');assert.deepEqual(standard.overflow,[]);
+   for(const mode of ['alarm','mini-alarm']){
+    if(mode==='mini-alarm'){await click(normal,'mini-toggle');await until(()=>read().ui.miniMode)}
+    await click(normal,mode)
+    await until(()=>js(normal,"document.getElementById('voice')?.dataset.ready==='yes'"),15000)
+    const found=await js(normal,"Array.from(document.getElementById('voice').options).filter(o=>o.value.startsWith('win:')).map(o=>o.value)")
+    assert.deepEqual(found,installed)
+    await normal.webContents.executeJavaScript("(()=>{const v=document.getElementById('voice');v.value=Array.from(v.options).find(o=>o.value.startsWith('win:'))?.value||'full';v.dispatchEvent(new Event('change',{bubbles:true}));delete document.body.dataset.voice;delete document.body.dataset.signal;document.getElementById('voicePreview').click()})()",true)
+    await until(()=>js(normal,"!!document.body.dataset.voice&&document.body.dataset.signal==='ok'"),15000)
+    await shot(normal,mode+'-preview')
+    await js(normal,"document.querySelector('.alarmDialog .dismiss').click()")
+    await until(()=>js(normal,"!document.querySelector('.alarmDialog')"))
+    log(mode+'-from-toolbar',true)
+   }
+
+   await click(normal,'mini-toggle');await until(()=>read().ui.miniMode);
+   await modes(normal);
+   const mini=await shot(normal,'smallBar');assert.deepEqual(mini.overflow,[]);
+   await click(normal,'mini-settings');await until(()=>!read().ui.miniMode)
+   await until(()=>js(normal,"!document.getElementById('app-menu-popover').hidden"))
+   await js(normal,"{const a=document.getElementById('language');a.value='en';a.dispatchEvent(new Event('change'))}")
+   await modes(normal);await click(normal,'menuCancel');await click(normal,'app-menu')
+   assert(await js(normal,"document.getElementById('language').value==='ja'"))
+   await js(normal,"document.getElementById('language').value='en';document.getElementById('theme').value='auto'")
+   await click(normal,'menuApply');await click(normal,'app-menu')
+   assert(await js(normal,"document.getElementById('connectionHint').textContent.includes('Antigravity')&&document.documentElement.dataset.theme===(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')"))
+   await modes(normal,true);await shot(normal,'accountSettings');await click(normal,'app-menu');await shot(normal,'enStandard')
+   await click(normal,'mini-toggle');await until(()=>read().ui.miniMode)
+   await modes(normal,true);await shot(normal,'enMini')
+   await click(normal,'mini-expand');await until(()=>!read().ui.miniMode)
+   await click(normal,'deluxe');await until(()=>deluxe.window?.isFullScreen());
+   w=deluxe.window;
+   await until(async()=>{const v=await inspect();return v.sync>s.sync&&v.busy===false},85000);
+   log('resynced',await inspect());await modes(w,true);assert(await js(w,"$('private').getAttribute('aria-pressed')==='true'"));await click(w,'settings');await change('language','ja');await click(w,'applyPrefs');await click(w,'mini');await until(()=>!deluxe.window&&read().ui.miniMode);
+   await click(normal,'mini-expand');await until(()=>!read().ui.miniMode);
+   for(const r of results.slice(0,3)){
+     assert(r.body[1]<=r.height+1&&r.body[0]<=r.width+1);
+     assert.deepEqual(r.overflow,[]);
+   }
+   if(process.env.AI_USAGE_QA_SNOOZE){
+     await click(normal,'mini-toggle');await until(()=>read().ui.miniMode)
+     await until(()=>alarms.popup,310000)
+     const again=alarms.popup
+     await until(()=>js(again,"document.body.dataset.signal==='ok'&&!!document.body.dataset.voice"),15000)
+     const elapsed=Date.now()-saved.snooze
+     assert(elapsed>=0&&elapsed<15000)
+     await shot(again,'snoozed');await click(again,'stop')
+     await until(()=>!alarms.popup)
+     await js(normal,"codexUsage.alarms('delete','"+saved.id+"')")
+     assert.equal(await js(normal,"codexUsage.alarms('list').then(rows=>rows.length)"),0)
+     await click(normal,'mini-expand');await until(()=>!read().ui.miniMode)
+     log('five-minute-notification-stopped',true,elapsed)
+   }
+   log('pass');pass=true;
+ }catch(e){log('error',e.message.slice(0,200),e.stack.split('\n').slice(-3).map(x=>x.slice(-70)))}
+ finally{app.exit(pass?0:1)}
+}
