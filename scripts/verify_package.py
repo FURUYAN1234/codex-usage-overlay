@@ -52,10 +52,12 @@ def build():
     files.update({"README.md": ROOT / "README.md", "FURU-LICENSE.txt": ROOT / "LICENSE"})
     files.update({f"docs/{name}": path for name, path in tree(ROOT / "docs").items()
                   if name in {"AI_Usage_Manual_JA.pdf", "technical-guide.md",
-                              "assets/app-screen.png", "assets/mini-screen.png",
-                              "assets/availability-screen.png", "assets/thumbnail.png",
-                              "assets/guide-architecture.png", "assets/guide-claude-statusline.png",
-                              "assets/guide-operations.png", "assets/manual-pdf-button.png"}})
+                              "assets/app-screen.png", "assets/availability-screen.png",
+                              "assets/button-app.png", "assets/button-manual.png",
+                              "assets/button-note.png", "assets/deluxe-screen.png",
+                              "assets/guide-architecture.png", "assets/mini-screen.png",
+                              "assets/mode-guide.png", "assets/timeline-screen.png",
+                              "assets/vram-guide.png"}})
     # Older automatic updaters require this path. Both names open the current guide.
     files["docs/AI_Usage_Manual_JA.pdf"] = files["docs/AI_Usage_Manual_JA_EN.pdf"]
     require_runtime(files)
