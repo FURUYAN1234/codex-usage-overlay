@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.7.7
+# AI Usage / 残量（旧：Codex Usage）v1.8.5
 
 Windowsで5つのAIツールの残量とリセット日時を確認できます。作業中は横長の小型バー、次の作業を決めるときは標準のカード、サブモニターにはデラックスを使えます。
 
@@ -6,11 +6,11 @@ Check limits and reset times for five AI tools on Windows. Keep Mini beside your
 
 <p>
   <a href="https://note.com/happy_duck780/n/n75393114c6c7"><img src="docs/assets/button-note.png" alt="noteで使い方を読む / Illustrated guide" width="225"></a>
-  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.7.7/AI-Usage-1.7.7-windows-x64.exe"><img src="docs/assets/button-app.png" alt="アプリをダウンロード / Windows x64 EXE" width="225"></a>
+  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.5/AI-Usage-1.8.5-windows-x64.exe"><img src="docs/assets/button-app.png" alt="アプリをダウンロード / Windows x64 EXE" width="225"></a>
   <a href="https://raw.githubusercontent.com/FURUYAN1234/codex-usage-overlay/main/docs/AI_Usage_Manual_JA_EN.pdf"><img src="docs/assets/button-manual.png" alt="説明書PDF / Japanese and English manual" width="225"></a>
 </p>
 
-**Windows x64 · v1.7.7**　単体EXEは未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.7.7/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
+**Windows x64 · v1.8.5**　単体EXEは未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.5/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
 
 The standalone EXE is unsigned. Check the source and SHA-256 before running it. The eight-page PDF covers both languages.
 
@@ -18,9 +18,9 @@ The standalone EXE is unsigned. Check the source and SHA-256 before running it. 
 
 ## 画面の選び方 / Choose a view
 
-左上の「小型」「標準」「デラックス」で切り替えます。画像はv1.7.7の実画面です。残量、予定、診断値は説明用のサンプルです。
+左上の「小型」「標準」「デラックス」で切り替えます。デラックスの画面はv1.8.5、標準と小型はv1.7.7の例です。残量、予定、診断値は説明用のサンプルです。
 
-Use the three buttons at the top left. The screenshots show v1.7.7 with sample data.
+Use the three buttons at the top left. The Deluxe screenshot shows v1.8.5. Standard and Mini show v1.7.7. Readings and events are sample data.
 
 ![デラックスは処理の監視、標準は利用枠の比較、小型は作業中の残量確認 / Compare Deluxe, Standard and Mini](docs/assets/mode-guide.png)
 
@@ -52,13 +52,42 @@ Codex has 72% left in the five-hour window and 38% in the weekly window. Reset t
 
 The 72% and 38% match the card above. Each ring shows the lowest remaining percentage for that service. Hover for details or click a service to return to Standard.
 
+## AI合議 / AI Council
+
+デラックスの「AI合議」を開くと、複数のAIに同じ質問を送り、各案の理由や異論を見比べられます。下の例では、初めて図書館を訪れた人に本の探し方をどう案内するかを相談しました。Claude Codeの案1に5票が集まり、議長のCodexが提案をまとめています。
+
+Open **AI Council** in Deluxe to compare answers to a single question, including the reasons and objections behind each proposal. In the example below, five AIs considered how to help first-time library visitors find books. Proposal 1 from Claude Code received five votes. Codex chaired the discussion and wrote the synthesis.
+
+![AI合議の参加AI・議事録・採決結果 / AI Council participants, transcript and votes](docs/ai-council.png)
+
+1. **参加AIを2つ以上選びます。** 初期選択はクラウドのみ。「全員」「クラウドのみ」「ローカルのみ」「解除」と個別のチェックを使えます。候補が足りないときは、各社のツールにログインするか、対応するローカルモデルを起動して「再検出」。CLI検出だけではログインや回答の成功までは分かりません。<br>
+   **Choose at least two AIs.** Only cloud tools start selected. Use Select all, Cloud only, Local only, None or individual checkboxes. If needed, sign in to a supported tool or start a local model and press Refresh. CLI detection alone does not verify sign-in or a successful response.
+2. **質問は最大10,000文字。** Windowsの日本語音声認識も使えます。文字と宛先を確認して「合議を開始」を押します。<br>
+   **Enter up to 10,000 characters.** Windows dictation supports Japanese. Check the text and recipients before pressing Start council.
+3. **独立回答 → 相互評価 → 総合回答。** 各AIが発言者名を伏せた案を比較・投票し、参加AIの一つが議長としてまとめます。独立回答または評価が2件に届かなければ次の段階には進みません。過半数なしの場合は各案の違いに注目してください。採決に関する不適切な記述を検出すると要約を保留し、各案を再掲します。<br>
+   **Opinions → Peer review → Synthesis.** AIs compare unattributed proposals and vote. One participant acts as chair. The first two stages each require at least two responses. When there is no majority, compare the differences. If the app flags a voting claim in the synthesis, it shows the proposals again instead.
+4. **「読み上げ」をON** にするとAI別に声を割り当て、再生位置を追います。速度は1、1.5、2、2.5倍。手動スクロール後は「読上位置へ」、結果から入力に戻るには「クリア」を押します。<br>
+   **Read aloud** assigns voices by AI and follows playback at 1×, 1.5×, 2× or 2.5×. Use Follow voice after scrolling and Clear to return to input.
+
+**送信と費用 / Sharing and cost**<br>
+質問は選んだAIに送信されます。相互評価では発言者名を伏せた案、議長には案と評価も渡ります。クラウドとローカルを混ぜると、ローカルの案もクラウドに渡り得ます。本文の個人情報や秘密はあらかじめ取り除いてください。合議は複数回のリクエストを行い、利用枠を消費します。契約によっては料金が発生し、提供元に履歴が残る場合があります。「中止」で送信済みの内容を取り消すことはできません。
+
+Selected AIs receive the question. Reviewers see unattributed proposals and the chair receives proposals and reviews. A mixed panel may send local answers to cloud providers. Remove personal or confidential information first. Multiple requests use quota, may incur charges under your plan and may leave provider records. Stop cannot recall requests already sent.
+
+| 目的 / Goal | 操作 / Action |
+| --- | --- |
+| 一部をコピー / Copy a section | 「コピー・保存・印刷」で総合回答のみ、独立回答、相互評価・採決、議事録の全文から選びます。<br>Open Copy, save or print and choose the summary, individual answers, reviews and votes, or full transcript. |
+| 全文を持ち出す / Export | TXT・JSON保存と印刷は質問、AI名、回答、採決を含みます。共有前に内容を確認してください。<br>TXT, JSON and print include your question, AI names, responses and votes. Review before sharing. |
+| 後で読み返す / Revisit | 「履歴」→「今回の合議を保存」。自動保存は初期OFF。記録を開いて「この質問を再利用」すると入力欄に戻ります。「全履歴をJSON保存」で一括出力できます。<br>In History, save this session. Auto-save is off by default. Open a record to reuse its question in the editor or export all saved sessions as JSON. |
+| 保存分を消す / Delete | 「履歴」で対象の「削除」を押し、確認します。「クリア」では保存分は消えません。書き出したファイルや提供元の記録は別に管理してください。<br>Confirm Delete beside the saved record in History. Clear leaves saved records intact. Manage exported files and provider records separately. |
+
 ## 初めて使う方へ / Quick start
 
 単体版はデラックスで起動します。各AIの利用枠はログイン済みの対応ツールから取得します。AI Usageに各サービスのAPIキーを入力する必要はありません。
 
 The standalone app starts in Deluxe. It uses your existing sign-ins for quota checks. You do not need to enter API keys in AI Usage.
 
-1. Windows x64用の **AI-Usage-1.7.7-windows-x64.exe** を保存してダブルクリックします。初回展開に少し時間がかかります。起動バッチ、管理者権限、Node.jsの導入、音声の追加ダウンロードは不要です。設定は現在のWindowsユーザーのアプリデータに保存されます。
+1. Windows x64用の **AI-Usage-1.8.5-windows-x64.exe** を保存してダブルクリックします。初回展開に少し時間がかかります。起動バッチ、管理者権限、Node.jsの導入、音声の追加ダウンロードは不要です。設定は現在のWindowsユーザーのアプリデータに保存されます。
    Save and double-click the Windows x64 EXE. Allow time for extraction. No batch file, administrator access, Node.js installation or separate voice download is required. Settings are stored in the current Windows account.
 2. **GoogleアカウントはAI Usageに入力しません。** Antigravityの利用枠はログイン済みのAntigravity CLIから取得します。予定はCodexに接続したGoogleカレンダーから読み取ります。Antigravityと同じGoogleアカウントを選べますが、カレンダーの利用許可は別です。接続済みなら再入力せず「更新」。未接続ならCodex側でGoogleカレンダーを接続してから「更新」を押します。
    **Do not enter Google credentials in AI Usage.** Antigravity uses its signed-in CLI. For events, connect Google Calendar in Codex. The same Google account can be selected, with separate Calendar authorization. When already connected, just press Refresh.
@@ -197,8 +226,12 @@ Codex can make three attempts within one read. A temporary connection failure ca
 
 | 入手した形式 / Edition | 更新方法 / How to update |
 | --- | --- |
-| 単体EXE / Standalone | アプリを終了して、新しい単体EXEに入れ替えます。フォルダー版とは設定の保存先が異なります。<br>Quit and replace the EXE. Settings are separate from the folder installation. |
+| 単体EXE / Standalone | 新版のEXEを開くと、同じ設定を使う対応版は旧版を終了して新版に切り替えます。フォルダー版とは設定の保存先が異なります。<br>Open the new EXE. With a shared profile, a supported older build exits before the new one starts. Settings are separate from the folder installation. |
 | 従来のフォルダー版 / Folder installation | 同じフォルダー内のファイルをまとめて保ち、`Codex Usage.exe` を起動します。v1.6.0以降は起動時に正式版を確認します。<br>Keep the files together and start `Codex Usage.exe`. Since v1.6.0 the app checks for stable releases on startup. |
+
+初回に旧版の終了を求められたら、通知領域のAI Usageを右クリックして「終了」し、「再試行」を押します。切り替えが保留になった場合は、合議画面を閉じ、認証・残量復旧・更新の完了後に新版を開き直してください。
+
+If prompted on first upgrade, right-click AI Usage in the tray, choose Quit, then Retry. If switching is deferred, close Council, finish any sign-in, recovery or update and reopen the new EXE.
 
 **フォルダー版のみ / Folder installation only**
 
@@ -207,6 +240,16 @@ Codex can make three attempts within one read. A temporary connection failure ca
 - 展開先と親フォルダーへの書き込みが必要です。アプリのフォルダーにファイルを追加・変更すると更新を見送ります。新版の起動に失敗した場合は旧版への復元を試みます。<br>Keep the application directory and its parent writable. Extra or modified files can prevent an update. If the new window fails to launch, the updater attempts a rollback.
 
 ### Windowsサインイン時の起動 / Start at sign-in
+
+Windows配布版では「設定」→「ショートカット」から、デスクトップとスタートアップを個別に「作成」「この版に切替」「削除」できます。変更はすぐに反映されます。管理対象の直前版へのリンクは新版の起動時に更新を試みます。旧名のリンクは「この版に切替」を選びます。同名の保護されたリンクや重複があれば、Windowsでリンク先を確認してください。
+
+In the Windows build, open Settings → Shortcuts to create, switch or remove Desktop and Startup links independently. Changes apply immediately. A newer version tries to refresh managed links pointing to the previous build. Use Switch here for a recognized legacy link. Inspect protected or duplicate shortcuts in Windows.
+
+自動起動だけをやめるには「スタートアップ」の「削除」を押します。本体や履歴は残ります。単体版の利用をやめる場合は、必要な履歴を出力し、不要な履歴と両方のリンクを削除してから、トレイで終了し、単体EXEを削除します。設定や別に保存したファイルは自動削除されません。
+
+Remove Startup to stop launch at sign-in. The app and history remain. To retire the standalone edition, export records you need, delete unwanted records and both shortcuts, quit from the tray, then remove the EXE. Settings and exported files remain.
+
+**手動で作ったリンク / Manually created shortcuts**
 
 普段使うEXEのショートカットを作成し、Win＋Rで `shell:startup` を開いて置きます。解除するにはショートカットを削除します。ファイル名を変えたらリンク先も更新します。
 
@@ -238,7 +281,7 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.7.7-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.8.5-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
@@ -291,6 +334,7 @@ Keep quiet helper consoles in the notification area while jobs continue. / 実�
 
 ## Changelog / 更新履歴
 
+- **v1.8.5 (2026-12-30)** — AI Council with selectable participants, Japanese dictation, read-aloud playback and transcript export. Added shortcut management and handoff between supported builds. / AI合議で参加AIの選択、日本語音声入力、読み上げ、議事録の保存・出力に対応。ショートカット管理と対応版同士の切り替えを追加。
 - **v1.7.7 (2026-12-29)** — Deluxe dashboard, Calendar, optional voice alerts, hardware readings and local timeline. / デラックス表示、カレンダー、音声アラーム、PC計測、診断タイムラインを追加しました。
 - **v1.6.4 (2026-12-29)** — Recover individual providers and identify expired Claude readings. / 各サービスの復旧操作とClaudeの期限切れ表示を追加しました。
 - **v1.6.3 (2026-12-29)** — Add optional Muse Code recovery for a missing usage window. / Museが反映待ちのときに、確認後に1回だけ利用して再取得する操作を追加しました。

@@ -6,7 +6,7 @@ const {NtExecutable,NtExecutableResource,Resource}=require('resedit');
 const {version}=require('../package.json');
 if(!/^\d\.\d\.\d$/.test(version))throw Error('Invalid app version');
 const dest=process.argv[2]||'release-build/win-unpacked';
-if(!['release-build/win-unpacked','release-build/deluxe-local/win-unpacked','release-build/single-stage/win-unpacked'].includes(dest))throw Error('Unexpected build path');
+if(!['release-build/win-unpacked','release-build/deluxe-local/win-unpacked','release-build/council-local/win-unpacked','release-build/council-next/win-unpacked','release-build/council-follow/win-unpacked','release-build/council-copy/win-unpacked','release-build/council-result/win-unpacked','release-build/council-links/win-unpacked','release-build/council-switch/win-unpacked','release-build/single-stage/win-unpacked'].includes(dest))throw Error('Unexpected build path');
 const file=path.resolve(__dirname,'..',dest,'Codex Usage.exe');
 const exe=NtExecutable.from(fs.readFileSync(file));
 const resources=NtExecutableResource.from(exe);

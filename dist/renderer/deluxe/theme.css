@@ -4,6 +4,7 @@
  --text:#142a43;--cyan:#00738e;--mint:#08725e;--purple:#6950bd
 }
 :root[data-theme=dark]{color-scheme:dark}
+[data-theme=light] #q_grok .gauge{--accent:#365d88}
 html[data-theme=light] body:not(.alertBody){background:#edf3fa;color:#142a43}
 [data-theme=light] main>section:not(.core),[data-theme=light] #detail,[data-theme=light] .guideDialog,[data-theme=light] .guideHead{background:white;border-color:#ccdae9;color:#18334d;box-shadow:0 4px 14px #263b530b;scrollbar-color:#b6ccdf white}
 [data-theme=light] .core{color:var(--text);background:radial-gradient(ellipse at 50% 40%,#dcefff,#f8fbff 68%,#fff);border-color:#c6d9ec;box-shadow:0 4px 14px #263b530b}

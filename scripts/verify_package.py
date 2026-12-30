@@ -51,7 +51,7 @@ def build():
     files = tree(output / "win-unpacked")
     files.update({"README.md": ROOT / "README.md", "FURU-LICENSE.txt": ROOT / "LICENSE"})
     files.update({f"docs/{name}": path for name, path in tree(ROOT / "docs").items()
-                  if name in {"AI_Usage_Manual_JA.pdf", "technical-guide.md",
+                  if name in {"AI_Usage_Manual_JA.pdf", "technical-guide.md", "ai-council.png", "assets/button-youtube.png",
                               "assets/app-screen.png", "assets/availability-screen.png",
                               "assets/button-app.png", "assets/button-manual.png",
                               "assets/button-note.png", "assets/deluxe-screen.png",

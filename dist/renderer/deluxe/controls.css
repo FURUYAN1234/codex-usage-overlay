@@ -10,3 +10,15 @@
 .commonTool{gap:6px;border-color:#30465f;background:#15263d;min-width:30px;height:2.55em;padding:.4em .58em}
 .commonTool[aria-pressed=true],.commonTool[aria-expanded=true]{background:#1b4155;color:#5fe8fc;border-color:#398799}
 .commonTool:disabled{cursor:wait;opacity:.52}
+
+#shortcutDialog{--card:#101d30;--ink:#edf6ff;--muted:#aac1d9;--edge:#354d64;--accent:#62dcec;--chip:#132d40;box-sizing:border-box;width:min(420px,96vw);max-height:94vh;overflow:auto;padding:16px 20px;margin:auto;border:1px solid var(--edge);border-radius:14px;background:var(--card);color:var(--ink);font:14px/1.48 "Segoe UI","Yu Gothic UI",sans-serif;box-shadow:0 16px 50px #06132444;-webkit-app-region:no-drag;text-align:left}
+:root[data-theme=light] #shortcutDialog{--card:white;--ink:#112b44;--muted:#465e76;--edge:#cadbe9;--accent:#006b83;--chip:#eff9ff}
+#shortcutDialog::backdrop{background:#04132d66}
+#shortcutDialog>header,#shortcutDialog>div{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:12px 0;border-bottom:1px solid var(--edge);height:auto;background:none;position:static;-webkit-app-region:no-drag}
+#shortcutDialog>header{border:0;font-size:18px;padding:0}
+#shortcutDialog p,#shortcutDialog span{display:block;margin:8px 0 2px;color:var(--muted);font-size:13px;white-space:normal}
+#shortcutDialog span{margin:2px 0 0}
+#shortcutDialog button{color:var(--accent);background:var(--chip);border:1px solid var(--edge);font:600 13px/1.35 "Segoe UI","Yu Gothic UI",sans-serif;border-radius:7px;padding:7px 12px;cursor:pointer;white-space:nowrap;width:auto;height:auto;margin:0}
+#shortcutDialog button:hover{border-color:var(--accent)}
+#shortcutDialog button[hidden]{display:none}
+#shortcutDialog>header button{font-size:18px;padding:2px 9px}

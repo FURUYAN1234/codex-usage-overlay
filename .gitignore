@@ -77,6 +77,15 @@ scripts/publication-*.ps1
 !/docs/technical-guide.md
 !/docs/THIRD-PARTY-NOTICES.txt
 
+!/dist/main/deluxe-council*.js
+!/dist/main/deluxe-council-preload.cjs
+!/dist/main/deluxe-dictation.js
+!/dist/renderer/deluxe/council.*
+!/dist/renderer/deluxe/council-reader.js
+!/dist/renderer/deluxe/council-stage.js
+!/dist/renderer/deluxe/shortcuts.js
+!/dist/main/deluxe-shortcuts.js
+!/dist/main/deluxe-instance.js
 !/dist/main/deluxe-calendar.js
 !/dist/main/deluxe-data.js
 !/dist/main/deluxe-preload.cjs
@@ -122,3 +131,6 @@ scripts/publication-*.ps1
 !/dist/renderer/deluxe/theme.js
 !/dist/renderer/deluxe/timeline.js
 !/scripts/render-guide.mjs
+
+!/docs/ai-council.png
+!/docs/assets/button-youtube.png

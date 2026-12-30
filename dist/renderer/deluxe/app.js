@@ -1,3 +1,4 @@
+import {openShortcuts} from './shortcuts.js'
 import {themes,themeMode,applyTheme,googleHint,sleepOptions} from './theme.js'
 import {openDiagnostics} from './diagnostics.js'
 import {arrange,setupBoard,resetBoard,localizeBoard,panelMenu,panelChoices,saveChoices} from './board.js'
@@ -75,6 +76,7 @@ function zoneLabel(){
  return zone==='Asia/Tokyo'?'JST':parts.find(p=>p.type==='timeZoneName')?.value||zone
 }
 function localize(){
+ $('openCouncil').querySelector('span').textContent=$('openCouncil').title=t('AI合議','AI Council')
  document.documentElement.lang=english()?'en':'ja'
  modeBar($('deluxeModes'),'deluxe')
  for(const id of ['mini','normal'])$(id).onclick=()=>deluxe.action(id)
@@ -104,7 +106,7 @@ function localize(){
 function settings(focus){
  const select=(id,label,options,value)=>'<label for="'+id+'">'+label+'<select id="'+id+'">'+options.map(([k,name])=>'<option value="'+esc(k)+'" '+(k===value?'selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>'
  const zones=[...new Set(['UTC','Asia/Tokyo','America/Los_Angeles','America/New_York','Europe/London','Europe/Paris','Asia/Shanghai','Asia/Singapore','Australia/Sydney',zone,...Intl.supportedValuesOf('timeZone')])]
- modal(t('設定','Settings'),'<div class="settingShortcuts"><button id="panelPrefs" aria-haspopup="dialog"></button><button id="diagPrefs" aria-haspopup="dialog">'+t('診断・MCP','Diagnostics & MCP')+' ›</button></div><div class="prefs">'+
+ modal(t('設定','Settings'),'<div class="settingShortcuts"><button id="panelPrefs" aria-haspopup="dialog"></button><button id="shortcutPrefs" aria-haspopup="dialog">'+t('ショートカット','Shortcuts')+' ›</button><button id="diagPrefs" aria-haspopup="dialog">'+t('診断・MCP','Diagnostics & MCP')+' ›</button></div><div class="prefs">'+
  select('language',t('アプリの言語','App language'),[['ja','日本語'],['en','English']],english()?'en':'ja')+
  select('theme',t('配色','Appearance'),themes(),themeMode())+
  select('sleepMode',t('スリープ抑止','Keep awake'),sleepOptions(),localStorage.sleepMode||'off')+
@@ -123,6 +125,7 @@ function settings(focus){
  let draft=panelChoices()
  const count=()=>$('panelPrefs').textContent=t('コンソール表示','Visible panels')+'   '+draft.filter(Boolean).length+'/'+draft.length+'  ›'
  count()
+ $('shortcutPrefs').onclick=()=>openShortcuts(deluxe)
  $('diagPrefs').onclick=openDiagnostics
  $('panelPrefs').onclick=()=>panelMenu(draft,selection=>{draft=selection;count()})
  let reset=false,prior
@@ -527,3 +530,4 @@ $('activity').onclick=()=>{
  item(tr("ComfyUI キュー","ComfyUI queue"),p.comfy??tr("未接続","Offline"))+item(tr("Ollama 読込済み","Loaded in Ollama"),p.ollama?.length??tr("未接続","Offline"))+item(tr("LM Studio 読込済み","Loaded in LM Studio"),p.lm?.length??tr("未接続","Offline"))+
  tr("<p>稼働件数はT3が実行中と報告した処理です。入力待ちを含むことがあります。生成の負荷は右側のGPU・CPUグラフで確認できます。</p>","<p>T3 activity may include input waits. Check the CPU and GPU graphs to see system load.</p>"))
 }
+$('openCouncil').onclick=()=>deluxe.action('council')

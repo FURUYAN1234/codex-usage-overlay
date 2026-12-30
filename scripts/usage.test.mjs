@@ -1376,3 +1376,187 @@ test('alarm voice names preserve the selected system speaker and reject malforme
  assert.equal(await localSpeech({voice:'win:invalid',text:''},1),null)
  assert.equal(normalizeAlarm({...a,voice:'mini'},1).voice,'mini')
 })
+
+import {ballot,countVotes,convene,selectedMembers} from '../dist/main/deluxe-council.js'
+test('council limits every phase to selected names and rejects missing or substituted participants',async()=>{
+ const calls=[]
+ const roster=['cloud','localA','localB'].map(name=>({name,ask:async()=>{calls.push(name);return '1 例'}}))
+ const names=['localA','localB']
+ for(const ids of [null,[],['cloud'],['cloud','cloud'],['localA','unknown']])assert.throws(()=>selectedMembers(roster,roster,ids))
+ assert.throws(()=>selectedMembers(roster,roster.slice(0,2),names),/changed/)
+ assert.throws(()=>selectedMembers(roster.slice(0,2),roster,names),/changed/)
+ const panel=selectedMembers(roster,roster,names)
+ await convene(panel,'test',()=>{},new AbortController().signal)
+ assert.deepEqual(calls,['localA','localB','localA','localB','localA'])
+})
+import {localMembers} from '../dist/main/deluxe-council-providers.js'
+test('council votes require a strict majority of the panel, including abstentions',()=>{
+ assert.equal(ballot('2 理由',4),2)
+ assert.equal(ballot('**２** 理由',4),2)
+ assert.equal(ballot('Proposal *2* Good idea',4),2)
+ assert.equal(ballot('２理由',4),2)
+ assert.equal(ballot('投票：３。理由',4),3)
+ assert.equal(ballot('2.5 例',4),null)
+ for(const invalid of ['案 0 理由','12 例','最初の案', ''])assert.equal(ballot(invalid,4),null)
+ assert.deepEqual(countVotes([{vote:1},{vote:2}],2),{valid:2,counts:[1,1],winner:null})
+ assert.equal(countVotes([{vote:1},{vote:1},{vote:null}],4).winner,null)
+ assert.equal(countVotes([{vote:1},{vote:1},{vote:2}],3).winner,1)
+})
+test('council collects independent answers before anonymous reviews and a single synthesis',async()=>{
+ const calls=[],events=[]
+ const roster=['providerOne','providerTwo','providerThree'].map((name,i)=>({name,ask:async prompt=>{
+  calls.push(prompt)
+  assert.doesNotMatch(prompt,/providerOne|providerTwo|providerThree/)
+  if(prompt.includes('議長'))return '統合'
+  if(prompt.includes('匿名の各案'))return '2 具体的'
+  return '独立案'+i+' Gemini、Claude、Grok、Qwen3.5'
+ }}))
+ const result=await convene(roster,'質問',e=>events.push(e),new AbortController().signal)
+ assert.equal(result.reviews,3)
+ assert.equal(calls.length,7)
+ assert(calls.slice(3).every(x=>!/(Gemini|Claude|Grok|Qwen)/i.test(x)))
+ assert(calls.slice(0,3).every(x=>!x.includes('独立案')))
+ assert(calls.slice(3,6).every(x=>[0,1,2].every(n=>x.includes('独立案'+n))))
+ assert.equal(events.find(e=>e.tally).tally.winner,2)
+ assert.equal(events.at(-1).text,'統合')
+})
+test('no fabricated consensus after failure, invalid questions or cancellation',async()=>{
+ let calls=0
+ const roster=[{name:'ok',ask:async()=>{calls++;return 'one'}},{name:'down',ask:async()=>{throw Error('login')}}]
+ const run=(q,signal=new AbortController().signal)=>convene(roster,q,()=>{},signal)
+ await assert.rejects(run(' '),/input/)
+ await assert.rejects(run('あ'.repeat(10001)),/input/)
+ await assert.rejects(run('?',AbortSignal.abort()),{name:'AbortError'})
+ assert.equal(calls,0)
+ await assert.rejects(run('?'),/quorum/)
+ assert.equal(calls,1)
+})
+test('council sends the complete 10000-character question in every round',async()=>{
+ const question='先頭'+'図'.repeat(9996)+'末尾'
+ const prompts=[]
+ const members=['a','b'].map(name=>({name,ask:async input=>{prompts.push(input);return '1 参考'}}))
+ await convene(members,question,()=>{},new AbortController().signal)
+ assert.equal(prompts.length,5)
+ assert(prompts.every(prompt=>prompt.includes(JSON.stringify(question))))
+})
+test('council de-duplicates local Quick, excludes remote models and unrelated loopback endpoints',()=>{
+ const quick={data:[{id:'qwen3.5-t3:4b',owned_by:'local-t3-fast'}]}
+ const models=localMembers([{models:[{name:'qwen3.5-t3:4b'},{name:'x:cloud'}]},{models:[{type:'llm',key:'y',loaded_instances:[{}]}]},{data:[{id:'not-strata'}]},null,quick])
+ assert.deepEqual(models.map(m=>m.name),['Ollama · qwen3.5-t3:4b','LM Studio · y'])
+})
+test('council local models share one GPU without overlapping either round',async()=>{
+ let active=0,peak=0
+ const roster=['a','b'].map(name=>({name,local:true,ask:async()=>{
+  peak=Math.max(peak,++active)
+  await new Promise(resolve=>setImmediate(resolve))
+  active--
+  return '1 参考'
+ }}))
+ const result=await convene(roster,'質問',()=>{},new AbortController().signal)
+ assert.equal(peak,1)
+ assert.equal(result.reviews,2)
+})
+
+test('council asks already loaded Ollama Qwen for a short answer without reasoning tokens',async t=>{
+ const [member]=localMembers([{models:[{name:'qwen3.5-t3:4b'}]}])
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  assert.equal(url,'http://127.0.0.1:11434/v1/chat/completions')
+  const body=JSON.parse(opts.body)
+  assert.equal(body.reasoning_effort,'none')
+  assert.equal(body.temperature,0.15)
+  return {ok:true,json:async()=>({choices:[{message:{content:'回答'}}]})}
+ })
+ assert.equal(await member.ask('例題',new AbortController().signal),'回答')
+})
+
+test('chair gets an explicit focus without tally instructions and cannot overturn a vote',async()=>{
+ const events=[]
+ const panel=['first','second'].map(name=>({name,ask:async prompt=>{
+  if(prompt.includes('議長')){
+   assert.match(prompt,/案2を軸に/)
+   assert.doesNotMatch(prompt,/winner|過半数|counts/)
+   return '過半数の合意はありません。'
+  }
+  return prompt.includes('匿名の各案')?'2 具体的':'案内を配る'
+ }}))
+ await convene(panel,'初来館者の案内',e=>events.push(e),new AbortController().signal)
+ assert.equal(events.find(e=>e.tally).tally.winner,2)
+ assert.equal(events.at(-1).proposalsOnly,true)
+ assert.doesNotMatch(events.at(-1).text,/過半数/)
+})
+
+test('council assigns one stable voice per participant, varying pitch beyond the installed set',async()=>{
+ const {assignVoices}=await import('../dist/renderer/deluxe/council-reader.js')
+ const panel=['codex','agy','muse','claude','grok','ollama','lm']
+ const choices=['A','B','C'].map(id=>({id,name:id}))
+ for(const voices of [choices,[]]){
+  const assignments=assignVoices(panel,voices)
+  assert.equal(new Set([...assignments.values()].map(a=>a.id+'/'+a.steps)).size,panel.length)
+  assert.deepEqual(assignments,assignVoices(panel,voices))
+  assert.equal(assignments.get('codex').steps,0)
+ }
+})
+
+import {newerRelease} from '../dist/main/deluxe-instance.js'
+import {shortcutManager} from '../dist/main/deluxe-shortcuts.js'
+import {writeFileSync} from 'node:fs'
+test('replacement requires a strictly newer single-digit release',()=>{
+ assert(newerRelease('2.0.0','1.9.9'))
+ for(const v of ['1.8.4','1.7.0','1.10.0','9.9.9-dev',null])assert(!newerRelease(v,'1.8.4'))
+})
+test('shortcut operations recheck the target, respect legacy links and avoid duplicate registration',async()=>{
+ const dir=await mkdtemp(path.join(tmpdir(),'ai-link-'))
+ const file=path.join(dir,'Codex Usage.lnk')
+ const exe=path.join(dir,'app.exe'),legacy=path.join(dir,'old.exe')
+ const shell={readShortcutLink:f=>JSON.parse(readFileSync(f)),writeShortcutLink:(f,_,o)=>{writeFileSync(f,JSON.stringify(o));return true}}
+ const setup=(exe,previous)=>shortcutManager({shell,exe,previous,legacy,folders:{desktop:()=>dir}})
+ const link=setup(exe)
+ try{
+  assert.equal(await link('elsewhere','remove'),'invalid')
+  await writeFile(file,JSON.stringify({target:exe,description:'Custom'}))
+  assert.equal(await link('desktop','remove'),'error')
+  const duplicate=path.join(dir,'AI Usage.lnk')
+  await writeFile(duplicate,'other')
+  assert.equal(await link('desktop'),'duplicate')
+  assert.equal(await link('desktop','remove'),'error')
+  await rm(duplicate)
+  await writeFile(file,JSON.stringify({target:legacy,description:'Codexの利用枠とクレジット残高を表示'}))
+  assert.equal(await link('desktop','refresh'),'legacy')
+  assert.equal(await link('desktop','switch'),'present')
+  assert.equal(await setup(legacy,exe)('desktop','refresh'),'present')
+  assert.equal(shell.readShortcutLink(file).target,legacy)
+  await writeFile(file,JSON.stringify({target:'other.exe'}))
+  assert.equal(await link('desktop','remove'),'error')
+  assert.equal(await link('desktop','create'),'error')
+  assert.equal(shell.readShortcutLink(file).target,'other.exe')
+ }finally{await rm(dir,{recursive:true,force:true})}
+})
+
+import {instanceHandoff} from '../dist/main/deluxe-instance.js'
+test('downgrading cannot move managed links back and legacy lock can be retried',async()=>{
+ const dir=await mkdtemp(path.join(tmpdir(),'ai-upgrade-'))
+ try{
+  const app={getPath:()=>dir,getVersion:()=>'1.8.4',requestSingleInstanceLock:()=>false}
+  let attempts=0
+  assert(await instanceHandoff(app).acquire(async()=>{attempts++;app.requestSingleInstanceLock=()=>true;return true}))
+  assert.equal(attempts,1)
+  const file=path.join(dir,'usage-instance.json')
+  await writeFile(file,JSON.stringify({version:'1.8.5',pid:-1,executable:'future.exe'}))
+  const h=instanceHandoff(app)
+  app.requestSingleInstanceLock=()=>false
+  assert(!await h.acquire(async()=>{attempts++;return false}))
+  assert.equal(attempts,2)
+  await writeFile(file,JSON.stringify({version:'1.8.4',pid:-1,executable:'old.exe'}))
+  const stale=instanceHandoff({...app,getVersion:()=>'1.8.5'})
+  assert(stale.advance)
+  assert(!await stale.acquire(async()=>{attempts++;return false}))
+  assert.equal(attempts,3)
+  assert(!h.advance)
+  h.ready()
+  assert.equal(instanceHandoff(app).previous,'future.exe')
+ }finally{await rm(dir,{recursive:true,force:true})}
+})
+
+test('legacy and bilingual PDF download paths serve the same manual',()=>{
+ assert(readFileSync('docs/AI_Usage_Manual_JA.pdf').equals(readFileSync('docs/AI_Usage_Manual_JA_EN.pdf')))
+})

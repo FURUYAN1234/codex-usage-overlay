@@ -1,4 +1,4 @@
-# AI Usage デラックス v1.7.7　操作ガイド / Manual
+# AI Usage デラックス v1.8.5　操作ガイド / Manual
 
 ## はじめに / Getting started
 
@@ -26,6 +26,44 @@ Windows x64用のAI UsageのEXEをダブルクリックします。展開中は�
 
 Double-click the AI Usage EXE for Windows x64 and allow time for extraction. No batch file or separate voice download is needed.
 
+## AI合議 / AI Council
+
+### AI合議を開く / Open AI Council
+
+デラックスの「AI合議」を押します。初期選択はクラウドのみ。「全員」「クラウドのみ」「ローカルのみ」「解除」と個別のチェックで2つ以上を選びます。足りなければ各ツールにログインするか、ローカルモデルを起動して「再検出」。
+
+In Deluxe, open AI Council. Only cloud AIs start selected. Use Select all, Cloud only, Local only, None or individual checkboxes to choose at least two. Sign in to the tools or start local models, then press Refresh if needed.
+
+### 質問と送信先 / Question and recipients
+
+入力は最大10,000文字。「音声入力」はWindowsの日本語認識を使います。文字と宛先を確認し「合議を開始」。選んだAIに質問を送り、発言者名を伏せた案を共有します。評価は議長にも渡ります。秘密は入力しないでください。
+
+Enter up to 10,000 characters or dictate in Japanese using Windows. Check the text and recipients before Start council. Selected AIs receive the question and compare unattributed proposals. The chair also receives reviews. Keep secrets out.
+
+### 採決と利用枠 / Votes and usage
+
+独立回答、相互評価、総合回答の順です。回答または評価が2件未満なら次に進みません。得票と理由を確認します。複数回の送信で利用枠を消費し、契約により費用や提供元の履歴が発生します。「中止」でも送信済み分は戻りません。
+
+Check the individual answers, reviews and votes, then the synthesis. Each of the first two stages needs two responses. Multiple requests can use quota, incur charges and leave provider records. Stop cannot retract sent requests.
+
+### 聞く・入力に戻る / Listen or start over
+
+「読み上げ」をONにするとAI別に声を割り当て、再生位置を追います。速度は1～2.5倍。スクロール後は「読上位置へ」。結果の「クリア」で入力に戻ります。
+
+Read aloud assigns voices by AI and follows playback at 1× to 2.5×. After scrolling, press Follow voice. Press Clear on the results to return to input.
+
+### 議事録の出力 / Copy, save or print
+
+「コピー・保存・印刷」で総合回答、独立回答、相互評価・採決、全文のいずれかを押してコピー。TXT・JSON保存と印刷は全文が対象です。質問・AI名も含みます。
+
+Choose a section to copy the summary, individual answers, reviews and votes, or everything. TXT, JSON and print include the full transcript with your question and AI names.
+
+### 合議の履歴 / Council history
+
+自動保存は初期OFF。「履歴」で「今回の合議を保存」。記録を開くと質問を再利用できます。「全履歴をJSON保存」で一括出力。「削除」を押して確認すると、その記録をPCから消せます。書き出したファイルや提供元の記録は残ります。
+
+Auto-save is off by default. In History, save the current session, open a record to reuse its question or export all records as JSON. Confirm Delete to remove one local record. Exported files and provider records remain.
+
 ## 設定と配置 / Settings and layout
 
 ### 確定と取消 / Apply or cancel
@@ -33,6 +71,18 @@ Double-click the AI Usage EXE for Windows x64 and allow time for extraction. No 
 設定は右上の設定ボタン、またはCtrl＋, で開きます。「確定」で保存し、×かEscで変更を破棄します。小型からは標準の設定が開きます。
 
 Open Settings or press Ctrl + comma. Apply saves changes. The × button or Esc discards edits. Mini opens Standard settings.
+
+### ショートカット / Shortcuts
+
+Windows配布版の「設定」→「ショートカット」でデスクトップとスタートアップを個別に「作成」「この版に切替」「削除」。即時反映です。スタートアップを削除するとサインイン時の起動が止まり、本体と履歴は残ります。
+
+In the Windows build, go to Settings → Shortcuts. Create, switch or remove Desktop and Startup links separately. Changes apply immediately. Removing Startup stops launch at sign-in and keeps the app and history.
+
+### 新版への切り替え / Switch versions
+
+同じ設定を使う対応版では、新版を開くと旧版が終了し、新版が起動します。保留時は合議を閉じ、認証・復旧・更新を終えてから再度開きます。旧版の終了を求められたらトレイの「終了」→「再試行」。
+
+With the same profile, opening a newer supported build closes the old one before starting. If deferred, close Council, finish sign-in, recovery or updates and reopen the new build. If prompted, quit the old app from the tray and retry.
 
 ### 配色と言語 / Appearance and language
 

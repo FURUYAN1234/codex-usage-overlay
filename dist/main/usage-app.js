@@ -1,4 +1,6 @@
 import {createAlarms} from './deluxe-alarms.js';
+import {instanceHandoff} from './deluxe-instance.js';
+import {windowsShortcuts} from './deluxe-shortcuts.js';
 import {createDeluxe} from './deluxe-window.js';
 import {readGrokUsage,normalizeGrokUsage,grokRefreshResult,GROK_TIMEOUT_MS,GROK_STARTUP_TIMEOUT_MS,GROK_RETRY_MS} from '../monitor/grok-usage.js';
 import {findUpdate,prepareUpdate,acknowledgeUpdate,releases} from './app-update.js';
@@ -634,7 +636,7 @@ const portable=app.isPackaged&&process.platform==='win32'&&process.arch==='x64'&
   path.basename(process.execPath)==='Codex Usage.exe'&&existsSync(path.join(installDir,'SHA256SUMS.json'));
 let updating=false;
 function updateBlocked(){
-  return quitting||Boolean(activeRecovery)||state.muse.recovering||state.ui.claudeUpdate?.active||Object.values(state.ui.login||{}).some(entry=>entry?.active);
+  return quitting||deluxe?.councilOpen()||Boolean(activeRecovery)||state.muse.recovering||state.ui.claudeUpdate?.active||Object.values(state.ui.login||{}).some(entry=>entry?.active);
 }
 function setAppAuto(enable){
   if(updating||!portable)return;
@@ -664,7 +666,7 @@ async function checkAppUpdate(manual=false){
       return;
     }
     if(updateBlocked()){
-      if(manual)await updateNotice('処理中です / Busy','認証やClaudeの更新が終わったら、もう一度お試しください。');
+      if(manual)await updateNotice('処理中です / Busy','合議画面を閉じ、認証や更新が終わったら、もう一度お試しください。');
       return;
     }
     if(manual||!state.ui.autoInstall){
@@ -1101,12 +1103,30 @@ async function verifyOnce(){
   if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();
 }
 
-if(!app.requestSingleInstanceLock())app.quit();
-else{
+const handoff=instanceHandoff(app);
+async function retryLegacy(){
+  await app.whenReady();
+  if(deluxeTest)return false;
+  return dialog.showMessageBoxSync({
+    type:'info',title:'AI Usage',buttons:['再試行 / Retry','キャンセル / Cancel'],cancelId:1,defaultId:0,
+    message:'起動中のAI Usageを終了してから再試行してください。\nQuit the running AI Usage from the system tray, then retry.',
+    detail:'通知領域のAI Usageを右クリックして「終了」を選んでください。初回の切り替えに必要です。'
+  })===0;
+}
+void handoff.acquire(retryLegacy).then(acquired=>{
+  if(!acquired){app.quit();return;}
   lifecycle('started');
   process.on('uncaughtExceptionMonitor',()=>lifecycle('uncaught-exception'));
   app.on('quit',(_event,code)=>lifecycle('quit',code));
-  app.on('second-instance',(_,args)=>(standalone||previewProfile||args.includes('--deluxe'))?deluxe?.open():showAndFocusWindow());
+  app.on('second-instance',(_,args,_dir,data)=>{
+    const blocked=updateBlocked()||updating;
+    if(handoff.respond(data,blocked)){
+      if(blocked&&!quitting)void updateNotice('新版への切り替えを保留しました / Update deferred','合議画面を閉じ、認証や更新が終わってから新版を開いてください。\nClose the council and finish any sign-in or update, then reopen the new version.');
+      return;
+    }
+    if(standalone||previewProfile||args.includes('--deluxe'))deluxe?.open(previewProfile&&args.includes('--council'));
+    else showAndFocusWindow();
+  });
   app.whenReady().then(()=>{
     const config=getConfig();
     collapsedTouched=normalizeCollapsed(config.ui.collapsedTouched);
@@ -1126,6 +1146,14 @@ else{
       }});
     ipcMain.on('usage:language',(event,lang)=>{if(allowed(event)&&['ja','en'].includes(lang)){trayLanguage=lang;rebuildTray()}});
     ipcMain.on('usage:deluxe',event=>{if(allowed(event))deluxe.open()});
+    const shortcuts=windowsShortcuts(app,shell,handoff.previous,deluxeTest?app.getPath('userData'):null);
+    const pages=['usage.html','deluxe/index.html'].map(name=>new URL('../renderer/'+name,import.meta.url).href);
+    ipcMain.handle('usage:shortcut',(e,location,action)=>{
+      const page=e.sender===win?.webContents?0:e.sender===deluxe?.window?.webContents?1:-1;
+      if(page<0||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==pages[page]||
+         !['status','create','remove','switch'].includes(action))return 'invalid';
+      return shortcuts(location,action);
+    });
     const alarms=createAlarms(win,deluxe,deluxeTest);
     watchRenderer(win);
     state.pinned=win.isAlwaysOnTop();
@@ -1184,8 +1212,12 @@ else{
     win.on('show',handleWindowReturn);
     win.on('close',event=>{if(!quitting){event.preventDefault();win.hide();}});
     win.webContents.once('did-finish-load',()=>{
+      handoff.ready();
+      if(handoff.advance&&handoff.previous&&handoff.previous!==(process.env.PORTABLE_EXECUTABLE_FILE||process.execPath)){
+        for(const where of ['desktop','startup'])void shortcuts(where,'refresh');
+      }
       publish();
-      if(startDeluxe)deluxe.open();
+      if(startDeluxe)deluxe.open(previewProfile&&process.argv.includes('--council'));
       if(deluxeTest)import('./deluxe-check.js').then(m=>m.verify(win,deluxe,()=>state,alarms));
       else startAppUpdates();
       void refreshAll();
@@ -1226,4 +1258,4 @@ else{
     Promise.allSettled([...Object.values(inFlight),agAuthCheckInFlight,closeClaudeWatcher,closeAgWatcher].filter(Boolean)).finally(()=>app.quit());
   });
   app.on('window-all-closed',()=>{});
-}
+});

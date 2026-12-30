@@ -1,4 +1,4 @@
-import {app} from 'electron';
+import {app,shell} from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -42,6 +42,45 @@ export async function verify(normal,deluxe,read,alarms){
    let w=deluxe.window;
    w.webContents.on('console-message',(_,level,message,line)=>{if(level>=2)log('renderer issue',line,message.slice(0,68))});
    await until(()=>w.isFullScreen());
+   if(process.argv.includes('--shortcut-test')&&process.env.CODEX_USAGE_USER_DATA_DIR){
+     const root=app.getPath('userData')
+     assert.equal(path.resolve(root),path.resolve(process.env.CODEX_USAGE_USER_DATA_DIR))
+     for(const name of ['Desktop','Startup'])fs.mkdirSync(path.join(root,name),{recursive:true})
+     await until(()=>js(w,"!!document.querySelector('#settings')"))
+     await click(w,'settings');await click(w,'shortcutPrefs')
+     const btn=loc=>'document.querySelector("[data-location='+loc+']")'
+     const waitLink=(view,loc)=>until(()=>js(view,'!'+btn(loc)+'.disabled'))
+     const snap=async name=>{await shot(w,name)}
+     await waitLink(w,'desktop')
+     log('initial',await js(w,'document.getElementById("shortcutDialog").innerText'))
+     await js(w,'document.documentElement.dataset.theme="light"')
+     await snap('light')
+     for(const where of ['desktop','startup']){
+       await js(w,btn(where)+'.click()')
+       await waitLink(w,where)
+       const file=path.join(root,where,'AI Usage.lnk')
+       const link=shell.readShortcutLink(file)
+       assert.equal(link.target,process.execPath);assert(!link.args)
+       log('created',where,link.target)
+       await js(w,'document.documentElement.dataset.theme="dark"')
+       if(where==='startup')await snap('dark')
+       await js(w,btn(where)+'.click()')
+       await waitLink(w,where)
+       assert(!fs.existsSync(file));log('removed',where)
+     }
+     await click(normal,'menuShortcuts')
+     await waitLink(normal,'startup')
+     assert.equal(await js(normal,'codexUsage.shortcut("desktop","status")'),'absent')
+     assert.equal(await js(normal,'codexUsage.shortcut("startup","refresh")'),'invalid')
+     log('standard',await js(normal,'document.getElementById("shortcutDialog").innerText'))
+     log('pass');pass=true;return
+   }
+   if((!app.isPackaged||process.argv.includes('--council-local-test'))&&['ui','live'].includes(process.env.AI_USAGE_COUNCIL_QA)){
+     await pause(950)
+     const {checkCouncil}=await import('./deluxe-council-check.js')
+     await checkCouncil(w,dir,js,until,pause,log)
+     pass=true;return
+   }
    const inspect=()=>js(w,"({active:state.turns?.jobs?.length,pc:state.pc?.gpu?.name,events:state.calendar?.events.length,models:state.tokens?.models?.length,days:Object.keys(state.tokens?.days||{}).length,providers:document.querySelectorAll('.provider').length,limits:document.querySelectorAll('.limit').length,marks:document.querySelectorAll('.mark').length,months:document.querySelectorAll('.month').length,sync:state.calendar?.at,busy:state.refreshing,stale:state.calendarError})");
    await pause(1500);
    w.webContents.setAudioMuted(true);

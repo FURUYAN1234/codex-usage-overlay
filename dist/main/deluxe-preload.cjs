@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('deluxe',{
+  shortcut:(location,action)=>ipcRenderer.invoke('usage:shortcut',location,action),
   diagnostics:(action,input)=>ipcRenderer.invoke('deluxe:diagnostics',action,input),
   alarms:(action,data)=>ipcRenderer.invoke('alarm:control',action,data),
   onAlarms:fn=>ipcRenderer.on('alarm:changed',fn),

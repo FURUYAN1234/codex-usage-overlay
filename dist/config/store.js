@@ -12,7 +12,9 @@ if(standalone && !process.env.CODEX_USAGE_USER_DATA_DIR){
 export const previewProfile = process.argv.includes('--preview-profile') ||
     (app.isPackaged && existsSync(path.join(path.dirname(process.execPath),'AI-Usage.preview')));
 if(previewProfile&&!process.env.CODEX_USAGE_USER_DATA_DIR){
-    app.setPath('userData',path.join(app.getPath('appData'),existsSync(path.join(path.dirname(process.execPath),'AI-Usage.next'))?'AI Usage Deluxe Preview Next':'AI Usage Deluxe Preview'));
+    const marker=name=>existsSync(path.join(path.dirname(process.execPath),name));
+    const profile=marker('AI-Usage.result')?'AI Usage Council Result Preview':marker('AI-Usage.live')?'AI Usage Council Live Preview':marker('AI-Usage.council')?'AI Usage Council Preview':marker('AI-Usage.next')?'AI Usage Deluxe Preview Next':'AI Usage Deluxe Preview';
+    app.setPath('userData',path.join(app.getPath('appData'),profile));
 }
 
 export const PROVIDER_IDS = Object.freeze(['codex', 'antigravity', 'muse', 'claude', 'grok']);

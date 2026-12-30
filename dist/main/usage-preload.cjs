@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('codexUsage',{
+  shortcut:(location,action)=>ipcRenderer.invoke('usage:shortcut',location,action),
   alarms:(action,data)=>ipcRenderer.invoke('alarm:control',action,data),
   onAlarms:fn=>ipcRenderer.on('alarm:changed',fn),
   language:lang=>ipcRenderer.send('usage:language',lang),

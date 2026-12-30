@@ -21,6 +21,7 @@ const $=selector=>document.querySelector(selector);
 const numbers=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1});
 let resetTime,updateTime
 const unavailable=()=>t('取得不可','Unavailable')
+import {openShortcuts} from './deluxe/shortcuts.js'
 import {t,english,bilingual,setLanguage,modeBar,tool} from './deluxe/locale.js'
 import {pcZone,validZone} from './deluxe/time.js'
 import {openAlarms} from './deluxe/alarms.js'
@@ -33,6 +34,7 @@ function localizeHeader(){
  $('#menuTitle').textContent=t('設定','Settings')
  $('#menuCancel').title=t('キャンセル','Cancel')
  $('#menuCancel').setAttribute('aria-label',$('#menuCancel').title)
+ $('#menuShortcuts').textContent=t('ショートカット','Shortcuts')+' ›'
  $('#menuApply').textContent=t('確定','Apply')
  $('#themeLabel').textContent=t('配色','Appearance')
  $('#theme').replaceChildren(...themes().map(([v,label])=>new Option(label,v)))
@@ -84,6 +86,7 @@ function openSettings(){
  $('#language').focus()
 }
 let pendingMenu=false
+$('#menuShortcuts').onclick=()=>{closeAppMenu();openShortcuts(window.codexUsage)}
 $('#menuApply').onclick=()=>{
  localStorage.sleepMode=$('#sleepMode').value;window.codexUsage.alarms('sleepMode',localStorage.sleepMode)
  setLanguage($('#language').value);localStorage.theme=$('#theme').value;applyTheme()

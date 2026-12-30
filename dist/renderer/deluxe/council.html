@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; media-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>AI Usage · AI合議</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="council.css">
+</head>
+<body class="council">
+<div class="mast"><img src="orbit.png" alt=""><strong>AI Usage</strong><span>/</span><h1 data-en="AI Council">AI合議</h1><div id="status" role="status"></div><time id="timer">00:00</time></div>
+<div class="desk">
+ <aside>
+  <div class="gauge"><svg viewBox="0 0 220 154" aria-hidden="true">
+   <defs><linearGradient id="arc"><stop stop-color="var(--purple)"/><stop offset=".56" stop-color="var(--cyan)"/><stop offset="1" stop-color="var(--mint)"/></linearGradient></defs>
+   <path d="M36 137 A88 88 0 1 1 184 137" class="ticks"/>
+   <path d="M45 131 A77 77 0 1 1 175 131" class="track"/>
+   <path id="progress" pathLength="100" d="M45 131 A77 77 0 1 1 175 131"/>
+  </svg><div><b id="score">—</b><span id="metric"></span></div></div>
+  <div class="band"><b data-en="Participants">参加AI</b><small id="count"></small><button id="refresh" data-en="Refresh">再検出</button></div>
+  <div class="picks"><button id="all" data-en="Select all">全員</button><button id="cloud" data-en="Cloud only">クラウドのみ</button><button id="local" data-en="Local only">ローカルのみ</button><button id="clear" data-en="None">解除</button></div>
+  <div id="members"></div>
+  <div id="poll" hidden><div class="band"><b data-en="Decision">採決結果</b><small id="valid"></small></div><div id="outcome"></div></div>
+ </aside>
+ <div class="right">
+  <div id="query">
+   <div id="liveBoard" hidden>
+    <div id="signals" aria-hidden="true"></div>
+    <div id="hub">
+     <svg viewBox="-80 -80 160 160" aria-hidden="true">
+      <circle r="73" class="calibration"/><circle r="66" class="orbit"/>
+      <circle r="59" class="orbit inner"/><circle r="52" class="base"/>
+      <circle r="52" id="liveProgress" pathLength="100" transform="rotate(-90)"/>
+     </svg>
+     <span id="liveLabel"></span><strong id="liveCount"></strong><span id="liveDetail"></span>
+    </div>
+   </div>
+   <div class="composer">
+    <textarea id="question" maxlength="10000" aria-label="質問" placeholder="選んだAIに相談したいことを入力…" rows="3"></textarea>
+    <div id="listening" hidden><span id="micLabel" role="status"></span><div id="wave"></div></div>
+    <button id="voice"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg><span data-en="Dictate · JA">音声入力</span></button>
+   </div>
+   <div class="actions"><button id="next" disabled data-en="Clear input">入力をクリア</button><small id="length"></small><span id="liveQuestion" hidden></span><button id="stop" hidden data-en="Stop">中止</button><button id="clearResult" hidden data-en="Clear">クリア</button><button id="start" disabled data-en="Start council">合議を開始</button></div>
+   <div id="micHelp" hidden><span id="micHint"></span> <button id="permission" data-en="Microphone permissions">マイクの許可設定を開く</button> <button id="sound" data-en="Input settings">入力デバイス設定</button></div>
+   <div id="quorum" hidden role="alert" data-en="Select at least two AIs to start.">参加するAIを2つ以上選択してください。</div>
+   <small class="notice" data-en="Choose at least two. Only checked AIs receive the question and unattributed proposals. Providers may use quota and retain history. Avoid secrets.">2つ以上選んでください。質問と発言者名を伏せた案を選択したAIだけで共有します。各社の利用枠を消費し、履歴が残る場合があります。秘密情報は入力しないでください。</small>
+  </div>
+  <div id="readerTools">
+   <label for="reader" data-en="Read aloud">読み上げ</label>
+   <select id="reader"><option value="off">OFF</option><option value="on">ON</option></select>
+   <select id="speed" aria-label="読み上げ速度"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2" selected>2×</option><option value="2.5">2.5×</option></select>
+   <button id="quiet" hidden data-en="Stop voice">読上停止</button>
+   <span id="speaking" role="status"></span><button id="historyBtn" aria-haspopup="dialog" data-en="History">履歴</button>
+  </div>
+  <div id="timeline">
+   <div class="stages"><b data-en="01  Opinions">01　独立回答</b><b data-en="02  Peer review">02　相互評価</b><b data-en="03  Synthesis">03　総合回答</b></div>
+   <div id="feed" tabindex="0" aria-label="議事録"></div>
+   <div class="tail"><button id="latest" hidden data-en="Latest ↓">最新へ ↓</button><label class="typingChoice"><input id="instant" type="checkbox"><span data-en="Animate text">文字を順に表示</span></label><button id="record" aria-haspopup="dialog" disabled data-en="Copy, save or print">コピー・保存・印刷</button></div>
+  </div>
+ </div>
+</div>
+<dialog id="archive" aria-labelledby="historyTitle">
+ <h2 id="historyTitle" data-en="Council history">合議の履歴</h2>
+ <label class="typingChoice"><input type="checkbox" id="autoSave"><span data-en="Save future sessions on this PC">今後の合議をこのPCに自動保存</span></label>
+ <p data-en="Saved transcripts include questions and AI names. They stay in this app profile until deleted.">質問やAI名を含む全文を、このアプリのプロファイルに削除するまで保存します。</p>
+ <div class="actions"><button id="keep" data-en="Save current session">今回の合議を保存</button><button id="archiveJson" data-en="Export all (JSON)">全履歴をJSON保存</button></div>
+ <small id="historyStatus" role="status"></small>
+ <div id="past"></div>
+ <div class="actions"><button id="closeHistory" data-en="Close">閉じる</button></div>
+</dialog>
+<dialog id="records" aria-labelledby="recordTitle">
+ <h2 id="recordTitle" data-en="Copy, save or print">コピー・保存・印刷</h2>
+ <pre id="pastText" hidden></pre>
+ <button id="reuse" hidden data-en="Reuse question">この質問を再利用</button>
+ <h3 data-en="Choose what to copy to the clipboard">押すとクリップボードにコピーします</h3>
+ <div class="formats">
+  <button id="copySummary" data-en="Summary only">総合回答のみ</button>
+  <button id="copyOpinions" data-en="Individual answers">独立回答</button>
+  <button id="copyReviews" data-en="Reviews &amp; votes">相互評価・採決</button>
+  <button id="copyAll" data-en="Full transcript">議事録の全文</button>
+ </div>
+ <div id="notice" role="status"></div>
+ <textarea id="manualCopy" readonly hidden aria-describedby="notice" rows="3"></textarea>
+ <h3 data-en="Save or print the full transcript">全文の保存・印刷</h3>
+ <p data-en="The full transcript includes your question, AI names, answers and votes. Check before sharing.">全文には質問、AI名、各回答、採決結果が含まれます。共有前に内容をご確認ください。</p>
+ <div class="formats files"><button id="saveTxt" data-en="Save TXT">TXTで保存</button><button id="saveJson" data-en="Save JSON">JSONで保存</button><button id="print" data-en="Print">印刷</button></div>
+ <div class="actions"><button id="dismiss" data-en="Close">閉じる</button></div>
+</dialog>
+<pre id="paper"></pre>
+<script type="module" src="council.js"></script>
+</body></html>

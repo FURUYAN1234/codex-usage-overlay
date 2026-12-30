@@ -1,4 +1,4 @@
-# AI Usage v1.7.7 · Technical guide / 技術解説
+# AI Usage v1.8.5 · Technical guide / 技術解説
 
 ## Deluxe data flow / デラックス表示の取得経路
 
@@ -82,3 +82,18 @@ The two panel controls share the same selection. Recording and MCP are independe
 公開準備では、静的ガイドを \`node scripts/render-guide.mjs\` で生成し、PDF全ページと画面を照合します。単体版は \`npm run pack:single\` で作成します。公開時はFURUの利用条件、同梱ライブラリと音声のライセンス、祝日データの出典を確認します。Stratumのコード、画像、依存パッケージは使用していません。
 
 Regenerate the HTML guide with \`node scripts/render-guide.mjs\`, review all PDF pages, and build the standalone package with \`npm run pack:single\`. Check the FURU terms, bundled notices, voice assets and holiday attribution before release. No Stratum code, images or dependencies are included.
+
+## AI合議の計算と送信範囲 / AI Council voting and data flow
+
+1. 選択した2つ以上のAIに質問を送ります。独立回答が2件に満たなければ停止します。クラウドへの依頼は並行し、ローカルの生成は順番に実行します。 / At least two selected participants receive the question. The council needs two independent replies. Cloud calls run concurrently and local calls run in series.
+2. 回答順を無作為に並べ替えて番号を付け、AI名を伏せた各案を回答者に渡します。元の質問や回答中の個人情報まで自動で消える保証はありません。自案への投票も可能です。 / Respondents review a shuffled, numbered list without author labels. Self-votes are possible. The question and replies may still contain personal information.
+3. 独立回答を N 件とすると、先頭の有効な案番号を数え、有効票が2票以上あり、かつ得票が N/2 を超えた案を軸にします。5案で2票、1票、残り棄権なら過半数に届きません。得票率は正解率を表しません。 / A proposal needs more than N/2 votes and at least two valid votes overall, where N is the number of independent replies. With five replies, a 2–1 vote and two abstentions has no majority. Vote share does not measure accuracy.
+4. 相互評価が2件以上届くと、参加順で最初に評価を返せたAIが議長になり、質問・匿名案・評価から総合回答を作ります。過半数がなければ利点と相違点を整理します。全員が回答した場合の依頼は N + N + 1 回です。 / At least two reviews are required. The first successful reviewer in roster order synthesizes the question, anonymized proposals and reviews, comparing alternatives when there is no majority. A complete round uses 2N + 1 calls.
+
+![AI合議の集計と総合回答 / Council tally and synthesis](ai-council.png)
+
+## 同じ設定を使う新版への切り替え / Same-profile upgrades
+
+1.8.4以降の対応版は、同じ設定フォルダーを使う新版からの通知を受けると終了処理を行います。新版は旧プロセスの終了を待って単一起動ロックを取得します。合議画面や認証、更新が進行中なら、終了後に新版を開き直してください。既存のZIP更新では引き続き更新プログラムが終了待ちと差し戻しを扱います。
+
+Compatible versions from 1.8.4 onward can hand the same profile to a newer executable. The new process waits for the old process to exit and acquires the single-instance lock. Close the council and complete sign-in or updates before retrying. The ZIP updater keeps its existing exit and rollback path.
