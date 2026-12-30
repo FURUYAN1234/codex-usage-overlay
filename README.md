@@ -5,9 +5,10 @@ Windowsで5つのAIツールの残量とリセット日時を確認できます�
 Check limits and reset times for five AI tools on Windows. Keep Mini beside your work, compare accounts in Standard or monitor running jobs and PC load in Deluxe.
 
 <p>
-  <a href="https://note.com/happy_duck780/n/n75393114c6c7"><img src="docs/assets/button-note.png" alt="noteで使い方を読む / Illustrated guide" width="225"></a>
-  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.5/AI-Usage-1.8.5-windows-x64.exe"><img src="docs/assets/button-app.png" alt="アプリをダウンロード / Windows x64 EXE" width="225"></a>
-  <a href="https://raw.githubusercontent.com/FURUYAN1234/codex-usage-overlay/main/docs/AI_Usage_Manual_JA_EN.pdf"><img src="docs/assets/button-manual.png" alt="説明書PDF / Japanese and English manual" width="225"></a>
+  <a href="https://note.com/happy_duck780/n/n75393114c6c7"><img src="docs/assets/button-note.png" alt="noteで使い方を読む / Illustrated guide" width="202"></a>
+  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.5/AI-Usage-1.8.5-windows-x64.exe"><img src="docs/assets/button-app.png" alt="アプリをダウンロード / Windows x64 EXE" width="202"></a>
+  <a href="https://raw.githubusercontent.com/FURUYAN1234/codex-usage-overlay/main/docs/AI_Usage_Manual_JA_EN.pdf"><img src="docs/assets/button-manual.png" alt="説明書PDF / Japanese and English manual" width="202"></a>
+  <a href="https://www.youtube.com/watch?v=WeZhsH9-TBc"><img src="docs/assets/button-youtube.png" alt="全機能をYouTubeで見る / Watch the full guide on YouTube" width="202"></a>
 </p>
 
 **Windows x64 · v1.8.5**　単体EXEは未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.5/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
