@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.8.5
+# AI Usage / 残量（旧：Codex Usage）v1.8.6
 
 Windowsで5つのAIツールの残量とリセット日時を確認できます。作業中は横長の小型バー、次の作業を決めるときは標準のカード、サブモニターにはデラックスを使えます。
 
@@ -6,12 +6,12 @@ Check limits and reset times for five AI tools on Windows. Keep Mini beside your
 
 <p>
   <a href="https://note.com/happy_duck780/n/n75393114c6c7"><img src="docs/assets/button-note.png" alt="noteで使い方を読む / Illustrated guide" width="202"></a>
-  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.5/AI-Usage-1.8.5-windows-x64.exe"><img src="docs/assets/button-app.png" alt="アプリをダウンロード / Windows x64 EXE" width="202"></a>
+  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.6/AI-Usage-1.8.6-windows-x64.exe"><img src="docs/assets/button-app.png" alt="アプリをダウンロード / Windows x64 EXE" width="202"></a>
   <a href="https://raw.githubusercontent.com/FURUYAN1234/codex-usage-overlay/main/docs/AI_Usage_Manual_JA_EN.pdf"><img src="docs/assets/button-manual.png" alt="説明書PDF / Japanese and English manual" width="202"></a>
   <a href="https://www.youtube.com/watch?v=b4WOrNfLcUM"><img src="docs/assets/button-youtube.png" alt="全機能をYouTubeで見る / Watch the full guide on YouTube" width="202"></a>
 </p>
 
-**Windows x64 · v1.8.5**　単体EXEは未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.5/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
+**Windows x64 · v1.8.6**　単体EXEは未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.6/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
 
 The standalone EXE is unsigned. Check the source and SHA-256 before running it. The eight-page PDF covers both languages.
 
@@ -88,7 +88,7 @@ Selected AIs receive the question. Reviewers see unattributed proposals and the 
 
 The standalone app starts in Deluxe. It uses your existing sign-ins for quota checks. You do not need to enter API keys in AI Usage.
 
-1. Windows x64用の **AI-Usage-1.8.5-windows-x64.exe** を保存してダブルクリックします。初回展開に少し時間がかかります。起動バッチ、管理者権限、Node.jsの導入、音声の追加ダウンロードは不要です。設定は現在のWindowsユーザーのアプリデータに保存されます。
+1. Windows x64用の **AI-Usage-1.8.6-windows-x64.exe** を保存してダブルクリックします。初回展開に少し時間がかかります。起動バッチ、管理者権限、Node.jsの導入、音声の追加ダウンロードは不要です。設定は現在のWindowsユーザーのアプリデータに保存されます。
    Save and double-click the Windows x64 EXE. Allow time for extraction. No batch file, administrator access, Node.js installation or separate voice download is required. Settings are stored in the current Windows account.
 2. **GoogleアカウントはAI Usageに入力しません。** Antigravityの利用枠はログイン済みのAntigravity CLIから取得します。予定はCodexに接続したGoogleカレンダーから読み取ります。Antigravityと同じGoogleアカウントを選べますが、カレンダーの利用許可は別です。接続済みなら再入力せず「更新」。未接続ならCodex側でGoogleカレンダーを接続してから「更新」を押します。
    **Do not enter Google credentials in AI Usage.** Antigravity uses its signed-in CLI. For events, connect Google Calendar in Codex. The same Google account can be selected, with separate Calendar authorization. When already connected, just press Refresh.
@@ -103,13 +103,13 @@ The standalone app starts in Deluxe. It uses your existing sign-ins for quota ch
 | ベル / Bell | アラームとタイマーを設定し、通知音と声を試聴します。<br>Schedule alarms or timers and preview the audio. |
 | 更新 / Refresh | 今すぐ利用枠を再取得します。アプリのバージョンは変わりません。<br>Refresh the readings without updating the app. |
 | 本のアイコン / Manual | 日英の説明書PDFを開きます。トレイからも開けます。<br>Open the bilingual PDF from the header or tray. |
-| 設定 / Settings | 日本語・英語、配色、アカウントなどを設定します。<br>Choose Japanese or English, the theme and account options. |
+| 設定 / Settings | 小型・標準の歯車から共通の別ウィンドウ「接続・アカウント設定」を開き、デラックスは「設定」内の「接続・アカウント設定」から同じ画面を開きます。表示モード・位置・サイズ・最前面・デラックスの診断を保ったまま、日本語・英語、配色、スリープ抑止、再ログイン、Claude連携、更新、ショートカット、終了など既存の項目を操作できます。「確定」「キャンセル」「×」で閉じ、再ログイン後は従来通り自動更新されます。<br>The gear in Mini and Standard opens a shared **Connections & accounts** window, and Deluxe opens the same window from Settings → **Connections & accounts**. View mode, position, size, Always on top and Deluxe diagnostics stay intact. Existing options (language, appearance, keep awake, sign-in, Claude integration, updates, shortcuts, quit), sign-in flows and automatic refresh after sign-in are unchanged. Close with Apply, Cancel or ×. |
 | 標準の ▾ / ▸ と ↑ / ↓ / Card controls | サービスを折りたたみ、または並べ替えます。並び順は小型にも反映されます。<br>Collapse or reorder cards. Mini follows the same order. |
 | 標準のウィンドウ操作 / Standard window | 「─」は最小化、「□」は最大化・復元、「×」はトレイに収納。フォルダー版はCtrl+Shift+Uで表示を切り替えます。<br>Minimize, maximize or restore, or use × to hide to the tray. Ctrl+Shift+U toggles visibility in the folder build. |
 
-標準はカードの量に合わせて高さを調整します。終了するには「設定」→「アプリを終了」またはトレイの終了操作を使います。
+標準はカードの量に合わせて高さを調整します。終了するには「接続・アカウント設定」の「アプリを終了」またはトレイの終了操作を使います。
 
-Standard adjusts its height to the cards. To exit, use Settings → Quit AI Usage or the tray menu.
+Standard adjusts its height to the cards. To exit, use **Quit AI Usage** in **Connections & accounts** or the tray menu.
 
 ### デラックスの配置と配色 / Deluxe layout and theme
 
@@ -185,7 +185,7 @@ Open a card in Standard, sign in through the relevant tool if prompted and press
 
 1. Install the [official Grok CLI](https://docs.grok.com/build/overview) for Windows. The desktop app alone may not install the CLI. / Windows版の公式CLIを導入します。デスクトップアプリだけではCLIが入っていない場合があります。標準の確認先は `%USERPROFILE%\.grok\bin\grok.exe` です。
 2. Expand **Grok Build** and select **Sign in to Grok Build**. Approve the account in your browser. / **Grok Build** を開いて **「Grok Buildにログイン」** を押し、ブラウザーで認証します。ログインコマンドの入力は不要です。
-3. Check the plan, remaining percentage and reset time. Use **Settings** to switch accounts. / 認証後にプラン名・残り％・リセット予定が表示されます。アカウント切替は「設定」から行えます。
+3. Check the plan, remaining percentage and reset time. Open **Connections & accounts** (from the gear in Mini/Standard, or from Settings in Deluxe) to switch accounts; automatic refresh runs as before after sign-in. / 認証後にプラン名・残り％・リセット予定が表示されます。アカウント切替は「接続・アカウント設定」（小型・標準の歯車、またはデラックスの「設定」内）から行え、再ログイン後は従来通り自動更新されます。
 
 One Grok Build card is shown. A shared plan is counted once. A developer API key is unnecessary for this display. / Grok関連の標準表示はGrok Buildの1枚です。共通枠を二重に数えません。この表示に開発者用APIキーは不要です。
 
@@ -282,7 +282,7 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.8.5-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.8.6-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
@@ -335,6 +335,7 @@ Keep quiet helper consoles in the notification area while jobs continue. / 実�
 
 ## Changelog / 更新履歴
 
+- **v1.8.6 (2026-12-31)** — Mini and Standard now open a shared **Connections & accounts** window from the gear button, and Deluxe opens the same window from Settings → **Connections & accounts**, preserving the view mode, window position, size, Always on top state and Deluxe diagnostics. Close with Apply, Cancel or ×. Existing settings, authentication methods and automatic refresh after sign-in remain unchanged. / 小型・標準の歯車から共通の別ウィンドウ「接続・アカウント設定」を開き、デラックスも「設定」内の「接続・アカウント設定」から同じ画面を開くようにしました。表示モード・位置・サイズ・最前面・デラックスの診断を維持したまま操作でき、「確定」「キャンセル」「×」で閉じられます。既存の設定項目、認証方式、再ログイン後の自動更新は従来通りです。
 - **v1.8.5 (2026-12-30)** — AI Council with selectable participants, Japanese dictation, read-aloud playback and transcript export. Added shortcut management and handoff between supported builds. / AI合議で参加AIの選択、日本語音声入力、読み上げ、議事録の保存・出力に対応。ショートカット管理と対応版同士の切り替えを追加。
 - **v1.7.7 (2026-12-29)** — Deluxe dashboard, Calendar, optional voice alerts, hardware readings and local timeline. / デラックス表示、カレンダー、音声アラーム、PC計測、診断タイムラインを追加しました。
 - **v1.6.4 (2026-12-29)** — Recover individual providers and identify expired Claude readings. / 各サービスの復旧操作とClaudeの期限切れ表示を追加しました。

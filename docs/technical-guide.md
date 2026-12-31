@@ -1,4 +1,4 @@
-# AI Usage v1.8.5 · Technical guide / 技術解説
+# AI Usage v1.8.6 · Technical guide / 技術解説
 
 ## Deluxe data flow / デラックス表示の取得経路
 
@@ -97,3 +97,9 @@ Regenerate the HTML guide with \`node scripts/render-guide.mjs\`, review all PDF
 1.8.4以降の対応版は、同じ設定フォルダーを使う新版からの通知を受けると終了処理を行います。新版は旧プロセスの終了を待って単一起動ロックを取得します。合議画面や認証、更新が進行中なら、終了後に新版を開き直してください。既存のZIP更新では引き続き更新プログラムが終了待ちと差し戻しを扱います。
 
 Compatible versions from 1.8.4 onward can hand the same profile to a newer executable. The new process waits for the old process to exit and acquires the single-instance lock. Close the council and complete sign-in or updates before retrying. The ZIP updater keeps its existing exit and rollback path.
+
+## 1.8.6 · 共通の「接続・アカウント設定」ウィンドウ / Shared Connections & accounts window
+
+小型・標準の歯車ボタンとデラックスの「設定」→「接続・アカウント設定」は、共通の別ウィンドウ「接続・アカウント設定」を開きます。開閉時に現在の表示モード（小型・標準・デラックス）、ウィンドウ位置・サイズ、最前面（Always on top）状態、デラックスの診断・MCP稼働状態を維持します。「確定」「キャンセル」「×」で閉じ、既存の設定項目、公式CLI・ブラウザー認証方式、再ログイン後の自動更新経路は従来通りです。
+
+The gear button in Mini and Standard and Settings → Connections & accounts in Deluxe open the same standalone **Connections & accounts** window. Opening or closing it preserves the active display mode, window position and size, Always on top state, and Deluxe diagnostics/MCP activity. Close with Apply, Cancel or ×. Existing settings, official CLI/browser authentication methods and automatic refresh after sign-in remain unchanged.

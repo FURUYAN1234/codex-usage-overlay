@@ -1,3 +1,4 @@
+import {createSettingsWindow} from './settings-window.js';
 import {createAlarms} from './deluxe-alarms.js';
 import {instanceHandoff} from './deluxe-instance.js';
 import {windowsShortcuts} from './deluxe-shortcuts.js';
@@ -49,6 +50,7 @@ if(process.env.CODEX_USAGE_USER_DATA_DIR){
 
 let deluxe;
 const deluxeTest=Boolean(process.env.CODEX_USAGE_DELUXE_QA && (process.env.CODEX_USAGE_USER_DATA_DIR||previewProfile));
+const settings=createSettingsWindow();
 const startDeluxe=process.argv.includes('--deluxe')||previewProfile||standalone;
 let grokRetryTimer,grokLoginRevision=0;
 let expiryTimer,lastClaudeKind;
@@ -84,9 +86,10 @@ let state={
 };
 
 const controller=new AbortController();
-const loginManager=createLoginManager({
+const loginOptions={
   openExternal:url=>shell.openExternal(url),
   onStateChange:(providerId,status)=>{
+    if(status?.preparing)settings.result(providerId,'');
     if(providerId==='grok'&&status?.preparing){
       grokLoginRevision++;
       grokReadController?.abort();
@@ -100,6 +103,7 @@ const loginManager=createLoginManager({
     publish();
   },
   onComplete:(providerId,ok,meta)=>{
+    settings.result(providerId,ok?'complete':meta?.cancelled?'cancelled':'failed');
     if(providerId==='grok'){
       if(!quitting){
         grokLoginRevision++;
@@ -108,14 +112,19 @@ const loginManager=createLoginManager({
       return;
     }
     if(!ok&&!meta?.maybeSignedIn)return;
-    if(providerId==='codex')void refreshCodex();
-    else if(providerId==='antigravity'){
-      void refreshAntigravity();
-      clearTimeout(agPostLoginTimer);
-      agPostLoginTimer=setTimeout(()=>void checkAntigravityAuthAndRefresh({forceWhenError:true}),2500);
-    }else if(providerId==='muse')void refreshMuse();
+    // A request already in progress can belong to the previous account.
+    void Promise.resolve(inFlight[providerId]).then(()=>{
+      if(quitting)return;
+      if(providerId==='codex')void refreshCodex();
+      else if(providerId==='antigravity'){
+        void refreshAntigravity();
+        clearTimeout(agPostLoginTimer);
+        agPostLoginTimer=setTimeout(()=>void checkAntigravityAuthAndRefresh({forceWhenError:true}),2500);
+      }else if(providerId==='muse')void refreshMuse();
+    });
   }
-});
+};
+const loginManager=createLoginManager(loginOptions);
 
 // Keep only coarse lifecycle events. Never log provider output, accounts or paths.
 function lifecycle(event,detail=''){
@@ -159,6 +168,7 @@ function updateTrayAndTitle(){
 
 function publish(){
   deluxe?.publish();
+  settings.publish(state);
   if(win&&!win.isDestroyed()&&!win.webContents.isDestroyed()&&!win.webContents.isCrashed()){
     const view=recoveryView(state,activeRecovery);
     lastClaudeKind=view.recovery.claude;
@@ -421,6 +431,7 @@ async function refreshClaude(){
 async function handleClaudeSetup(){
   try{
     const result=await configureClaudeStatusLine();
+    settings.result('claude',result.ok?'changed':result.reason==='custom_existing'?'custom':'failed');
     if(!result.ok&&result.reason==='custom_existing'){
       state={...state,claude:{...state.claude,error:claudeErrorMessage(new ClaudeUsageReadError('custom_existing'))}};
       publish();
@@ -428,6 +439,7 @@ async function handleClaudeSetup(){
       state={...state,claude:{...state.claude,error:null}};
     }
   }catch(error){
+    settings.result('claude','failed');
     state={...state,claude:{...state.claude,error:claudeErrorMessage(error instanceof ClaudeUsageReadError?error:new ClaudeUsageReadError('setup_failed'))}};
     publish();
   }
@@ -437,6 +449,7 @@ async function handleClaudeSetup(){
 async function handleClaudeRemove(){
   try{
     const result=await removeClaudeStatusLine();
+    settings.result('claude',result.ok?'changed':result.reason==='custom_existing'?'custom':'failed');
     if(!result.ok&&result.reason==='custom_existing'){
       state={...state,claude:{...state.claude,error:claudeErrorMessage(new ClaudeUsageReadError('custom_existing'))}};
       publish();
@@ -444,6 +457,7 @@ async function handleClaudeRemove(){
       state={...state,claude:{...state.claude,data:null,error:null}};
     }
   }catch(error){
+    settings.result('claude','failed');
     state={...state,claude:{...state.claude,error:claudeErrorMessage(error instanceof ClaudeUsageReadError?error:new ClaudeUsageReadError('remove_failed'))}};
     publish();
   }
@@ -646,7 +660,7 @@ function setAppAuto(enable){
   rebuildTray();
 }
 function updateNotice(message,detail,type='info'){
-  return dialog.showMessageBox(win,{type,title:'AI Usage v'+appVersion,message,detail,buttons:['OK']});
+  return dialog.showMessageBox(settings.window||deluxe?.window||win,{type,title:'AI Usage v'+appVersion,message,detail,buttons:['OK']});
 }
 async function checkAppUpdate(manual=false){
   if(updating||quitting||process.env.CODEX_USAGE_VERIFY_DIR)return;
@@ -670,7 +684,7 @@ async function checkAppUpdate(manual=false){
       return;
     }
     if(manual||!state.ui.autoInstall){
-      const choice=await dialog.showMessageBox(win,{
+      const choice=await dialog.showMessageBox(settings.window||deluxe?.window||win,{
         type:'info',title:'AI Usage',message:'AI Usage v'+asset.version+' を利用できます',
         detail:'v'+appVersion+' → v'+asset.version+'  ·  '+Math.ceil(asset.size/1048576)+' MB\n公式GitHubからWindows版を取得し、整合性を確認して再起動します。設定は引き継がれます。\nDownload, verify and restart with your settings.',
         buttons:['更新して再起動 / Update','後で / Later'],cancelId:1,defaultId:0,
@@ -694,7 +708,7 @@ async function checkAppUpdate(manual=false){
       if(phase==='checking'){
         await updateNotice('更新を確認できません / Check failed','現在の版をそのまま使えます。しばらくしてから再度お試しください。','warning');
       }else{
-        const result=await dialog.showMessageBox(win,{type:'warning',title:'AI Usage',message:'更新を見送りました / Update skipped',
+        const result=await dialog.showMessageBox(settings.window||deluxe?.window||win,{type:'warning',title:'AI Usage',message:'更新を見送りました / Update skipped',
           detail:'現在の版をそのまま使えます。接続、書き込み権限、ZIPを展開したフォルダーに追加や変更がないかを確認してください。',
           buttons:['閉じる / Close','配布ページ / Releases'],cancelId:0});
         if(result.response===1)void shell.openExternal(releases);
@@ -716,17 +730,20 @@ function startAppUpdates(){
   }
 }
 
-function startProviderLogin(providerId){
-  if(state.muse.recovering||activeRecovery==='claude')return;
-  if(state.ui.updateActivity==='installing')return;
+function startProviderLogin(providerId,keepMode=false){
+  if(state.muse.recovering||activeRecovery==='claude'||state.ui.updateActivity==='installing'){
+    if(keepMode)settings.result(providerId,'busy');
+    return;
+  }
   if(!['codex','antigravity','muse','grok'].includes(providerId))return;
-  if(win&&!win.isDestroyed()){
+  if(!keepMode&&win&&!win.isDestroyed()){
     if(state.ui.miniMode)toggleMiniMode();
     if(state.ui.collapsed?.[providerId])toggleCollapse(providerId);
     win.show();
     win.focus();
   }
   void loginManager.start(providerId).then(started=>{
+    if(!started&&keepMode)settings.result(providerId,'missing');
     if(!started&&providerId==='grok')void refreshGrok();
   });
 }
@@ -779,6 +796,7 @@ function showAndFocusWindow(){
 }
 
 function toggleWindowVisibility(){
+  settings.window?.close();
   if(deluxe?.window){deluxe.close('hide');return}
   if(!win||win.isDestroyed())return;
   if(win.isMinimized()||!win.isVisible())showAndFocusWindow();
@@ -790,6 +808,7 @@ function localMenu(rows){
   return rows.map(row=>({...row,...(row.label?{label:row.label.split(' / ')[trayLanguage==='en'?0:1]||row.label}:{}),...(row.submenu?{submenu:localMenu(row.submenu)}:{})}));
 }
 function showMode(mode){
+  settings.window?.close();
   if(deluxe?.window){deluxe.close(mode);return}
   if(state.ui.miniMode!==(mode==='mini'))toggleMiniMode();
   showAndFocusWindow();
@@ -811,7 +830,7 @@ function rebuildTray(){
 
 async function verifyOnce(){
   const directory=process.env.CODEX_USAGE_VERIFY_DIR;
-  if(!directory||verified||!win||!win.isVisible())return;
+  if(!directory||verified||!win||!win.isVisible()||settings.window)return;
   verified=true;verifying=true;await mkdir(directory,{recursive:true});
   const pause=()=>new Promise(resolve=>setTimeout(resolve,140));
   const inspect=()=>win.webContents.executeJavaScript(`({
@@ -865,13 +884,6 @@ async function verifyOnce(){
     checks.versionAndManual=ui.text.includes('v'+app.getVersion())&&await win.webContents.executeJavaScript(`(()=>{
       const b=document.querySelector('#manual');
       return b.getBoundingClientRect().width>0&&b.getAttribute('aria-label')==='マニュアル'&&!b.disabled;
-    })()`);
-    checks.appUpdatesMenu=await win.webContents.executeJavaScript(`(()=>{
-      const menu=document.querySelector('#app-menu'),check=document.querySelector('#menu-check-version'),automatic=document.querySelector('#menu-auto-install');
-      menu.click();
-      const valid=check.getBoundingClientRect().width>0&&check.textContent.includes('アプリの更新')&&automatic.hidden!==${portable};
-      menu.click();
-      return valid;
     })()`);
     const before={...successfulReads};
     const previousMuseTime=state.muse.data?.updatedAt;
@@ -1034,13 +1046,17 @@ async function verifyOnce(){
 
     // アプリ内「設定」メニュー開閉と再ログイン項目の表示確認
     await win.webContents.executeJavaScript(`document.querySelector('#app-menu').click()`);await pause();
-    const menuCheck=await win.webContents.executeJavaScript(`({
-      open:!document.querySelector('#app-menu-popover').hidden,
-      items:[...document.querySelectorAll('#app-menu-popover [data-relogin]')].map(b=>b.dataset.relogin)
-    })`);
-    checks.appMenu=menuCheck.open&&menuCheck.items.join(',')==='codex,antigravity,muse,grok';
-    await capture('sample-menu.png');
-    await win.webContents.executeJavaScript(`document.querySelector('#app-menu').click()`);await pause();
+    for(let i=0;i<30&&(!settings.window||settings.window.webContents.isLoading());i++)await pause();
+    const panel=settings.window;
+    await pause();
+    checks.appUpdatesMenu=await panel.webContents.executeJavaScript(`(()=>{
+      const check=document.querySelector('#menu-check-version'),automatic=document.querySelector('#menu-auto-install');
+      return check.getBoundingClientRect().width>0&&check.textContent.includes('アプリの更新')&&automatic.hidden!==${portable};
+    })()`);
+    const items=await panel.webContents.executeJavaScript(`[...document.querySelectorAll('[data-relogin]')].map(b=>b.dataset.relogin)`);
+    checks.appMenu=panel.isVisible()&&panel.getParentWindow()===win&&items.join(',')==='codex,antigravity,muse,grok';
+    await writeFile(path.join(directory,'sample-menu.png'),(await panel.webContents.capturePage(undefined,{stayHidden:true})).toPNG());
+    panel.close();await pause();
 
     // 最前面 ON/OFF 表示切替と Windows 標準の最大化・元に戻す確認
     const pinBefore=state.pinned;
@@ -1138,23 +1154,42 @@ void handoff.acquire(retryLegacy).then(acquired=>{
     };
     win=createUsageWindow(config,startDeluxe||deluxeTest);
     deluxe=createDeluxe({normal:win,read:()=>state,refreshAll,move:moveProvider,testing:deluxeTest,
+      openSettings:settings.open,closeSettings:()=>settings.window?.close(),
       restore:mode=>{
         if(quitting||win.isDestroyed()||mode==='hide')return;
-        if(((mode==='normal'||mode==='settings')&&state.ui.miniMode)||(mode==='mini'&&!state.ui.miniMode))toggleMiniMode();
+        if((mode==='normal'&&state.ui.miniMode)||(mode==='mini'&&!state.ui.miniMode))toggleMiniMode();
         if(!deluxeTest)showAndFocusWindow();
-        if(mode==='settings')win.webContents.send('usage:open-settings');
       }});
     ipcMain.on('usage:language',(event,lang)=>{if(allowed(event)&&['ja','en'].includes(lang)){trayLanguage=lang;rebuildTray()}});
     ipcMain.on('usage:deluxe',event=>{if(allowed(event))deluxe.open()});
+    ipcMain.on('usage:settings',event=>{
+      if(allowed(event)&&event.senderFrame===event.sender.mainFrame)settings.open(deluxe.window||win);
+    });
+    ipcMain.on('settings:action',(event,action,id)=>{
+      if(!settings.allowed(event))return;
+      switch(action){
+        case 'ready': settings.publish(state);break;
+        case 'login': startProviderLogin(id,true);break;
+        case 'cancel': if(PROVIDER_IDS.includes(id)){loginManager.cancel(id);settings.result(id,'cancelled')}break;
+        case 'claude':
+          if(activeRecovery!=='claude'&&id===Boolean(state.claude?.data?.integration?.managed))
+            void (id?handleClaudeRemove():handleClaudeSetup());
+          else settings.result('claude','busy');
+          break;
+        case 'update': void checkAppUpdate(true);break;
+        case 'auto': setAppAuto(!state.ui.autoInstall);break;
+        case 'quit': app.quit();break;
+      }
+    });
     const shortcuts=windowsShortcuts(app,shell,handoff.previous,deluxeTest?app.getPath('userData'):null);
-    const pages=['usage.html','deluxe/index.html'].map(name=>new URL('../renderer/'+name,import.meta.url).href);
+    const pages=['usage.html','deluxe/index.html','settings.html'].map(name=>new URL('../renderer/'+name,import.meta.url).href);
     ipcMain.handle('usage:shortcut',(e,location,action)=>{
-      const page=e.sender===win?.webContents?0:e.sender===deluxe?.window?.webContents?1:-1;
+      const page=e.sender===win?.webContents?0:e.sender===deluxe?.window?.webContents?1:settings.allowed(e)?2:-1;
       if(page<0||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==pages[page]||
          !['status','create','remove','switch'].includes(action))return 'invalid';
       return shortcuts(location,action);
     });
-    const alarms=createAlarms(win,deluxe,deluxeTest);
+    const alarms=createAlarms(win,deluxe,deluxeTest,settings);
     watchRenderer(win);
     state.pinned=win.isAlwaysOnTop();
     const initialBmp=renderTrayBitmap(null,'codex');
@@ -1182,7 +1217,7 @@ void handoff.acquire(retryLegacy).then(acquired=>{
       if(!allowed(event)||state.ui.miniMode)return;
       if(typeof height!=='number'||!Number.isFinite(height)||height<200||height>2400)return;
       lastFullHeight=Math.ceil(height);
-      fitFullWindowHeight(win,lastFullHeight);
+      if(!settings.window)fitFullWindowHeight(win,lastFullHeight);
     });
     ipcMain.on('usage:login',(event,id)=>{if(allowed(event)&&PROVIDER_IDS.includes(id)&&id!=='claude')startProviderLogin(id);});
     ipcMain.on('usage:cancel-login',(event,id)=>{if(allowed(event)&&PROVIDER_IDS.includes(id))loginManager.cancel(id);});
@@ -1218,7 +1253,7 @@ void handoff.acquire(retryLegacy).then(acquired=>{
       }
       publish();
       if(startDeluxe)deluxe.open(previewProfile&&process.argv.includes('--council'));
-      if(deluxeTest)import('./deluxe-check.js').then(m=>m.verify(win,deluxe,()=>state,alarms));
+      if(deluxeTest)import('./deluxe-check.js').then(m=>m.verify(win,deluxe,()=>state,alarms,settings,{loginManager,loginOptions,successfulReads,refreshCodex}));
       else startAppUpdates();
       void refreshAll();
       void checkAntigravityAuthAndRefresh({forceWhenError:false});

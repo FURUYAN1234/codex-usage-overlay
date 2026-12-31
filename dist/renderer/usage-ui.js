@@ -1,4 +1,4 @@
-import {themes,themeMode,applyTheme,googleHint,sleepOptions} from './deluxe/theme.js'
+import './deluxe/theme.js'
 const DEFAULT_ORDER=['codex','antigravity','muse','claude','grok'];
 const PROVIDER_META={
   codex:{badge:'Codex',name:'Codex',fallbackTitle:'Codex'},
@@ -21,8 +21,7 @@ const $=selector=>document.querySelector(selector);
 const numbers=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1});
 let resetTime,updateTime
 const unavailable=()=>t('取得不可','Unavailable')
-import {openShortcuts} from './deluxe/shortcuts.js'
-import {t,english,bilingual,setLanguage,modeBar,tool} from './deluxe/locale.js'
+import {t,english,bilingual,modeBar,tool} from './deluxe/locale.js'
 import {pcZone,validZone} from './deluxe/time.js'
 import {openAlarms} from './deluxe/alarms.js'
 import {openGuide} from './deluxe/guide.js'
@@ -30,27 +29,8 @@ import {openGuide} from './deluxe/guide.js'
 function localizeHeader(){
  document.documentElement.lang=english()?'en':'ja'
  document.title='AI Usage'
- $('#language').value=document.documentElement.lang
- $('#menuTitle').textContent=t('設定','Settings')
- $('#menuCancel').title=t('キャンセル','Cancel')
- $('#menuCancel').setAttribute('aria-label',$('#menuCancel').title)
- $('#menuShortcuts').textContent=t('ショートカット','Shortcuts')+' ›'
- $('#menuApply').textContent=t('確定','Apply')
- $('#themeLabel').textContent=t('配色','Appearance')
- $('#theme').replaceChildren(...themes().map(([v,label])=>new Option(label,v)))
- $('#theme').value=themeMode()
- $('#powerLabel').textContent=t('スリープ抑止','Keep awake')
- $('#sleepMode').replaceChildren(...sleepOptions().map(([v,label])=>new Option(label,v)))
- $('#sleepMode').value=localStorage.sleepMode||'off'
- $('#connectionHint').textContent=googleHint()
  window.codexUsage.language(document.documentElement.lang)
- $('.langRow span').textContent=t('言語','Language')
- $('.menu-group-label').textContent=t('再ログイン・アカウント切替','Sign in or switch accounts')
  $('#mini-bar').setAttribute('aria-label',t('小型残量バー','Compact usage summary'))
- $('#app-menu-popover').setAttribute('aria-label',t('設定','Settings'))
- $('.menu-note').textContent=t('Claude のログインは Claude Code CLI から行います。','Sign in to Claude through Claude Code CLI.')
- $('#menu-quit').textContent=t('アプリを終了','Quit AI Usage')
- for(const el of document.querySelectorAll('[data-relogin]'))el.textContent=PROVIDER_META[el.dataset.relogin].name+t(' に再ログイン',' · Sign in')
  for(const [id,ja,en] of [['minimize','最小化','Minimize'],['hide','トレイに収納','Hide to tray']]){
   $('#'+id).title=t(ja,en);$('#'+id).setAttribute('aria-label',t(ja,en))
  }
@@ -59,13 +39,13 @@ function localizeHeader(){
   for(const k of ['pin','alarm','refresh','manual','settings']){
    const id=k==='settings'&&!prefix?'app-menu':prefix+k
    tool($('#'+id),k,k==='settings')
+   if(k==='settings')$('#'+id).title=t('接続・アカウント設定','Connections & accounts')
   }
  }
  for(const [id,active] of [['standardModes','standard'],['miniModes','mini']]){
   const bar=$('#'+id)
   modeBar(bar,active)
   bar.querySelectorAll('button:not(:disabled)').forEach(b=>b.onclick=()=>{
-   closeAppMenu()
    if(b.id.includes('deluxe'))window.codexUsage.deluxe()
    else window.codexUsage.toggleMiniMode()
   })
@@ -78,27 +58,12 @@ function refreshLocale(){
  resetTime=new Intl.DateTimeFormat(language,{...options,year:'numeric',month:'short',day:'numeric',calendar:localStorage.era==='japanese'?'japanese':'gregory'})
  localizeHeader()
 }
-function openSettings(){
- if(state.ui?.miniMode){
-  pendingMenu=true;window.codexUsage.toggleMiniMode();return
- }
- if($('#app-menu-popover').hidden)toggleAppMenu()
- $('#language').focus()
-}
-let pendingMenu=false
-$('#menuShortcuts').onclick=()=>{closeAppMenu();openShortcuts(window.codexUsage)}
-$('#menuApply').onclick=()=>{
- localStorage.sleepMode=$('#sleepMode').value;window.codexUsage.alarms('sleepMode',localStorage.sleepMode)
- setLanguage($('#language').value);localStorage.theme=$('#theme').value;applyTheme()
- closeAppMenu();refreshLocale();render()
-}
-$('#menuCancel').onclick=closeAppMenu
+const openSettings=()=>window.codexUsage.settings()
+$('#app-menu').onclick=$('#mini-settings').onclick=openSettings
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey&&e.code==='Comma'&&!document.querySelector('dialog[open]')){e.preventDefault();openSettings()}
 })
-window.addEventListener('storage',e=>{if(['zone','hour12','era','language'].includes(e.key)){refreshLocale();render()}})
-window.codexUsage.onSettings(openSettings)
-$('#mini-settings').onclick=e=>{e.stopPropagation();openSettings()}
+window.addEventListener('storage',e=>{if(['zone','hour12','era','language'].includes(e.key)){refreshLocale();render(false)}})
 $('#mini-manual').onclick=()=>{
  if(state.ui.miniMode){pendingGuide=true;window.codexUsage.toggleMiniMode()}
  else openGuide()
@@ -123,53 +88,13 @@ function requestRefresh(){
 $('#refresh').addEventListener('click',requestRefresh);
 $('#manual')?.addEventListener('click',()=>openGuide());
 $('#pin').addEventListener('click',()=>window.codexUsage.pin());
-$('#minimize')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.minimize();});
-$('#maximize')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.maximize();});
-$('#hide').addEventListener('click',()=>{closeAppMenu();window.codexUsage.hide();});
+$('#minimize')?.addEventListener('click',()=>{window.codexUsage.minimize();});
+$('#maximize')?.addEventListener('click',()=>{window.codexUsage.maximize();});
+$('#hide').addEventListener('click',()=>{window.codexUsage.hide();});
 $('#mini-pin').addEventListener('click',()=>window.codexUsage.pin());
 $('#mini-refresh').addEventListener('click',requestRefresh);
 
-function closeAppMenu(){
-  const pop=$('#app-menu-popover'),btn=$('#app-menu');
-  if(pop)pop.hidden=true;
-  if(btn)btn.setAttribute('aria-expanded','false');
-}
-
-function toggleAppMenu(event){
-  event?.stopPropagation();
-  const pop=$('#app-menu-popover'),btn=$('#app-menu');
-  if(!pop||!btn)return;
-  const open=pop.hidden;
-  if(open){$('#language').value=english()?'en':'ja';$('#theme').value=themeMode();$('#sleepMode').value=localStorage.sleepMode||'off'}
-  pop.hidden=!open;
-  btn.setAttribute('aria-expanded',String(open));
-}
-
-$('#app-menu')?.addEventListener('click',toggleAppMenu);
-document.addEventListener('click',event=>{
-  const pop=$('#app-menu-popover'),btn=$('#app-menu');
-  if(!pop||pop.hidden)return;
-  if(!pop.contains(event.target)&&event.target!==btn)closeAppMenu();
-});
-document.addEventListener('keydown',event=>{if(event.key==='Escape')closeAppMenu();});
-document.querySelectorAll('[data-relogin]').forEach(btn=>{
-  btn.addEventListener('click',()=>{
-    const id=btn.dataset.relogin;
-    closeAppMenu();
-    if(id)window.codexUsage.login(id);
-  });
-});
-$('#menu-claude-toggle')?.addEventListener('click',()=>{
-  const managed=Boolean(state.claude?.data?.integration?.managed);
-  closeAppMenu();
-  if(managed)window.codexUsage.removeClaudeStatusLine();
-  else window.codexUsage.setupClaudeStatusLine();
-});
-$('#menu-check-version')?.addEventListener('click',()=>window.codexUsage.checkVersion());
-$('#menu-auto-install')?.addEventListener('click',()=>window.codexUsage.toggleAutoInstall());
-$('#menu-quit')?.addEventListener('click',()=>{closeAppMenu();window.codexUsage.quit();});
-
-window.codexUsage.onState(value=>{state=value;render();if(!state.ui.miniMode){if(pendingMenu){pendingMenu=false;openSettings()}if(pendingAlarm){pendingAlarm=false;openAlarms()}if(pendingGuide){pendingGuide=false;openGuide()}}});
+window.codexUsage.onState(value=>{state=value;render();if(!state.ui.miniMode){if(pendingAlarm){pendingAlarm=false;openAlarms()}if(pendingGuide){pendingGuide=false;openGuide()}}});
 window.codexUsage.ready();
 setInterval(renderStatus,1000);
 
@@ -704,7 +629,9 @@ function renderMiniBar(order){
   miniPin.title=t('最前面','Always on top')+(state.pinned?' ON':' OFF');
 }
 
-function scheduleFitHeight(){
+// Remember the translated layout. An unrelated state broadcast must not resize it.
+let preservedHeight
+function scheduleFitHeight(fit){
   if(state.ui?.miniMode||state.maximized||typeof window.codexUsage?.fitHeight!=='function')return;
   requestAnimationFrame(()=>{
     if(state.ui?.miniMode)return;
@@ -713,11 +640,14 @@ function scheduleFitHeight(){
     const style=getComputedStyle(main);
     const pad=(parseFloat(style.paddingTop)||0)+(parseFloat(style.paddingBottom)||0);
     const ideal=Math.ceil(header.offsetHeight+list.scrollHeight+pad+footer.offsetHeight+4);
+    if(!fit)preservedHeight=ideal;
+    if(ideal===preservedHeight)return;
+    preservedHeight=undefined;
     if(ideal>=200)window.codexUsage.fitHeight(ideal);
   });
 }
 
-function render(){
+function render(fit=true){
   const order=Array.isArray(state.ui?.providerOrder)&&state.ui.providerOrder.length
     ? state.ui.providerOrder : DEFAULT_ORDER;
   const list=$('#providers-list');
@@ -727,18 +657,6 @@ function render(){
   });
 
   renderMiniBar(order);
-  const check=$('#menu-check-version'),auto=$('#menu-auto-install');
-  const activity=state.ui?.updateActivity;
-  check.disabled=auto.disabled=Boolean(activity);
-  check.textContent=activity==='checking'?t("新版を確認中…","Checking…"):activity==='installing'?t("更新を取得・検証中…","Updating…"):t("アプリの更新を確認","Check for updates");
-  auto.hidden=!state.ui?.canAutoUpdate;
-  auto.setAttribute('aria-checked',String(Boolean(state.ui?.autoInstall)));
-  auto.textContent=t('アプリ更新を自動適用 ','Auto-install ')+(state.ui?.autoInstall?'ON':'OFF');
-  const claudeToggle=$('#menu-claude-toggle');
-  if(claudeToggle){
-    const managed=Boolean(state.claude?.data?.integration?.managed);
-    claudeToggle.textContent=managed?t('Claude statusLine 連携を解除','Disable Claude statusLine'):t('Claude statusLine 連携を設定','Enable Claude statusLine');
-  }
   const pinBtn=$('#pin');
   pinBtn.setAttribute('aria-pressed',String(state.pinned));
   pinBtn.title=t('最前面','Always on top')+(state.pinned?' ON':' OFF');
@@ -765,7 +683,8 @@ function render(){
   }
   if(state.version)$('#app-version').textContent='v'+state.version;
   renderStatus();
-  scheduleFitHeight();
+  if(state.ui.miniMode)preservedHeight=undefined;
+  scheduleFitHeight(fit);
 }
 
 function renderStatus(){

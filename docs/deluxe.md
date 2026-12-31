@@ -1,18 +1,18 @@
-# AI Usage デラックス v1.8.5　操作ガイド / Manual
+# AI Usage デラックス v1.8.6　操作ガイド / Manual
 
 ## はじめに / Getting started
 
 ### 画面の切り替え / Display modes
 
-左の小型・標準・デラックスで切り替えます。水色が現在のモードです。小型は残量の一覧、標準はアカウントの操作、デラックスは全画面での監視に向いています。
+左の小型・標準・デラックスで切り替えます。水色が現在のモードです。小型は残量の一覧、標準は利用枠の比較とカード操作、デラックスは全画面での監視に向いています。
 
-Choose Mini, Standard or Deluxe on the left. Cyan indicates the current mode. Use Mini for a quick check, Standard for account actions and Deluxe for full-screen monitoring.
+Choose Mini, Standard or Deluxe on the left. Cyan indicates the current mode. Use Mini for a quick check, Standard for comparing quotas and card actions, and Deluxe for full-screen monitoring.
 
 ### 共通の操作 / Shared controls
 
-右のベルはアラーム、丸い矢印は更新、本のアイコンはマニュアルです。設定の「言語」で3画面の表示を一緒に切り替えます。小型から設定を押すと標準画面の設定が開きます。
+右のベルはアラーム、丸い矢印は更新、本のアイコンはマニュアルです。設定の「言語」で3画面の表示を一緒に切り替えます。小型・標準の歯車から共通の別ウィンドウ「接続・アカウント設定」を開けます。
 
-The bell opens Alarms, the circular arrow refreshes data and the book opens this guide. Settings → Language changes all three modes. Mini opens settings in Standard.
+The bell opens Alarms, the circular arrow refreshes data and the book opens this guide. Settings → Language changes all three modes. The gear in Mini and Standard opens the shared Connections & accounts window.
 
 ### 全画面・終了 / Full screen and exit
 
@@ -68,9 +68,9 @@ Auto-save is off by default. In History, save the current session, open a record
 
 ### 確定と取消 / Apply or cancel
 
-設定は右上の設定ボタン、またはCtrl＋, で開きます。「確定」で保存し、×かEscで変更を破棄します。小型からは標準の設定が開きます。
+設定は右上の歯車ボタン、またはCtrl＋, で開きます。小型・標準は共通の別ウィンドウ「接続・アカウント設定」が開き、表示モード・位置・サイズ・最前面を保ったまま操作できます。「確定」で保存し、「キャンセル」・×（またはEsc）で閉じます。
 
-Open Settings or press Ctrl + comma. Apply saves changes. The × button or Esc discards edits. Mini opens Standard settings.
+Open Settings from the gear button or press Ctrl + comma. Mini and Standard open the shared Connections & accounts window while keeping the view mode, position, size and Always on top. Apply saves changes; Cancel, × or Esc discards edits and closes.
 
 ### ショートカット / Shortcuts
 
@@ -210,9 +210,9 @@ See temperature, power and traffic below the graphs. All sensors combines graphs
 
 ### 再ログイン / Sign in again
 
-デラックスの設定から「アカウント・更新設定」を開くと標準画面が開きます。対象サービスの再ログインを選び、公式の認証画面で操作します。Grok Buildも同じ入口です。
+小型・標準の歯車、またはデラックスの設定内「接続・アカウント設定」から共通の別ウィンドウを開きます。表示モード・位置・サイズ・最前面やデラックスの診断を保ったまま、既存の項目・認証方式で再ログインでき、完了後は従来通り自動更新されます。Grok Buildも同じ入口です。「確定」「キャンセル」「×」で閉じます。
 
-In Deluxe, choose Settings → Accounts & updates to open Standard. Select the service and complete sign-in through its official flow. Grok Build uses the same entry point.
+Open the shared Connections & accounts window from the gear in Mini or Standard, or from Settings → Connections & accounts in Deluxe. View mode, position, size, Always on top and Deluxe diagnostics stay intact. Existing options, official sign-in flows (including Grok Build) and automatic refresh after sign-in remain unchanged. Close with Apply, Cancel or ×.
 
 ### Claude Code / Claude Code
 

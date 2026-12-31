@@ -194,3 +194,16 @@ body.mini-mode #full-header,body.mini-mode #full-main,body.mini-mode #full-foote
 .menu-popover>*{flex-shrink:0}
 
 .powerRow{flex-wrap:wrap;gap:4px}.powerRow select{min-width:0;max-width:100%;font-size:12px}
+
+/* The settings window scrolls independently on short displays. */
+.settingsWindow .menu-popover{position:static;max-height:none;flex:1;min-height:0;width:100%;padding:10px 14px 14px;box-shadow:none;border-radius:0;overflow-y:auto}
+.settingsWindow .menuHeading{-webkit-app-region:drag;padding-bottom:8px}
+.settingsWindow .menu-item{font-size:13px;padding:8px 10px}
+.settingsWindow .menu-group-label,.settingsWindow .menu-note{font-size:12px}
+.settingsWindow .menu-group-label{margin-top:4px}
+.settingsWindow .langRow{flex-wrap:wrap;gap:4px}
+.settingActions{display:flex;gap:8px;margin:4px 8px}
+.settingActions button{flex:1;padding:8px;border-radius:6px;border:0;font-size:13px}
+#discard{background:#6d93b725;color:inherit}
+#discard:hover{background:#6d93b743}
+.settingsWindow button:focus-visible,.settingsWindow select:focus-visible{outline:2px solid #368dbb;outline-offset:1px}

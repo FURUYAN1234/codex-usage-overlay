@@ -7,7 +7,7 @@ import {configStore} from '../config/store.js'
 import {checkDue,normalizeAlarm} from './deluxe-schedule.js'
 import {pcZone,validZone} from '../renderer/deluxe/time.js'
 
-export function createAlarms(normal,deluxe,testing){
+export function createAlarms(normal,deluxe,testing,settings){
  let rows=configStore.get('alarms',[]),popup,ringing=[]
  if(!Array.isArray(rows))rows=[]
  const page=fileURLToPath(new URL('../renderer/deluxe/ring.html',import.meta.url))
@@ -58,7 +58,7 @@ export function createAlarms(normal,deluxe,testing){
   w.loadFile(page).catch(()=>{if(!w.isDestroyed())w.close()})
  }
  ipcMain.handle('alarm:control',async(e,action,data)=>{
-  if(!allowed(e))return
+  if(!allowed(e)&&!(action==='sleepMode'&&settings?.allowed(e)))return
   if(action==='localVoices')return localVoices()
   if(action==='synthesize')return localSpeech(data,e.sender.id)
   if(action==='voice'){

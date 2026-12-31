@@ -116,7 +116,7 @@ function settings(focus){
  select('hour12',t('時計','Clock'),[['false',t('24時間制','24 hours')],['true',t('12時間制','12 hours · AM / PM')]],String(prefs.hour12))+
  select('hideTitles',t('予定名','Event titles'),[['false',t('表示','Show')],['true',t('非表示','Hide')]],String(privacy))+
  select('playing',t('アニメーション','Motion'),[['true',t('再生','Play')],['false',t('停止','Pause')]],String(playing))+
- '</div><p class="googleHint">'+googleHint()+'</p><div class="prefLinks"><button id="accounts">'+t('アカウント・更新','Accounts & updates')+' ↗</button><button id="guideLink">'+t('マニュアル','Manual')+'</button><button id="layoutReset">'+t('配置をリセット','Reset layout')+'</button></div>'+
+ '</div><p class="googleHint">'+googleHint()+'</p><div class="prefLinks"><button id="accounts">'+t('接続・アカウント設定','Connections & accounts')+' ↗</button><button id="guideLink">'+t('マニュアル','Manual')+'</button><button id="layoutReset">'+t('配置をリセット','Reset layout')+'</button></div>'+
  '<div class="prefActions"><button id="cancelPrefs">'+t('キャンセル','Cancel')+'</button><button id="applyPrefs">'+t('確定','Apply')+'</button></div>','settings')
  const cancel=()=>$('detail').close()
  $('accounts').onclick=()=>{cancel();deluxe.action('settings')}
@@ -151,6 +151,7 @@ function settings(focus){
  }
  if(focus)$(focus).focus()
 }
+window.addEventListener('storage',e=>{if(e.key==='language')localize()})
 function measurements(rows){
  return rows.map(([a,b])=>'<div class="sensor"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join('')
 }

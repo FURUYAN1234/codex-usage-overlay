@@ -12,7 +12,7 @@ import { calendar } from './deluxe-calendar.js';
 const page = fileURLToPath(new URL('../renderer/deluxe/index.html',import.meta.url));
 const preload = fileURLToPath(new URL('deluxe-preload.cjs',import.meta.url));
 
-export function createDeluxe({normal,read,refreshAll,move,restore,testing}) {
+export function createDeluxe({normal,read,refreshAll,move,restore,openSettings,closeSettings,testing}) {
   const diag=diagnostics(testing);
   const openCouncil=setupCouncil(testing,name=>{
     const id=({Codex:'codex',Antigravity:'antigravity','Muse Code':'muse','Claude Code':'claude','Grok Build':'grok'})[name];
@@ -82,6 +82,7 @@ export function createDeluxe({normal,read,refreshAll,move,restore,testing}) {
       if(withCouncil===true)openCouncil()
       return
     }
+    closeSettings();
     const primary=screen.getPrimaryDisplay(),all=screen.getAllDisplays();
     const display=all.find(d=>d.id===getConfig().ui.deluxeDisplay)||
       [primary,...all].find(d=>d.size.width*d.scaleFactor>=1980&&d.size.height*d.scaleFactor>=1080)||primary;
@@ -152,7 +153,8 @@ export function createDeluxe({normal,read,refreshAll,move,restore,testing}) {
     if(!valid(e))return;
     if(name==='council'){openCouncil();return}
     if(name==='zone'&&validZone(id)&&id!==zone){zone=id;void syncCalendar();return}
-    if(name==='settings'||name==='normal'||name==='mini'||name==='hide'){target=name;win.close()}
+    if(name==='settings'){openSettings(win);return}
+    if(name==='normal'||name==='mini'||name==='hide'){target=name;win.close()}
     else if(name==='full')win.setFullScreen(!win.isFullScreen());
     else if(name==='escape')win.setFullScreen(false);
     else if(name==='refresh')void refresh(true);

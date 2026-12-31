@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>AI Usage</title><link rel="stylesheet" href="./usage.css"><link rel="stylesheet" href="./deluxe/controls.css">
+<link rel="stylesheet" href="./deluxe/guide.css"><link rel="stylesheet" href="./deluxe/theme.css"></head><body class="settingsWindow">
+<div id="app-menu-popover" class="menu-popover" role="main" aria-label="Re-sign in and settings / 再ログイン・設定">
+  <div class="menuHeading"><strong id="menuTitle"></strong><button id="menuCancel" type="button">×</button></div>
+  <label class="langRow"><span>Language</span><select id="language"><option value="ja">日本語</option><option value="en">English</option></select></label>
+  <label class="langRow"><span id="themeLabel"></span><select id="theme"></select></label>
+  <label class="langRow powerRow"><span id="powerLabel"></span><select id="sleepMode"></select></label>
+  <button type="button" class="menu-item" id="menuShortcuts" aria-haspopup="dialog"></button>
+  <div class="settingActions"><button type="button" id="discard"></button><button type="button" id="menuApply"></button></div>
+  <p class="googleHint" id="connectionHint"></p>
+  <div class="menu-group-label">Re-sign in / 再ログイン（アカウント切替）</div>
+  <button type="button" class="menu-item" data-relogin="codex">Codex 再ログイン / Re-sign in</button>
+  <button type="button" class="menu-item" data-relogin="antigravity">Antigravity 再ログイン / Re-sign in</button>
+  <button type="button" class="menu-item" data-relogin="muse">Muse Code 再ログイン / Re-sign in</button>
+  <button type="button" class="menu-item" data-relogin="grok">Grok Build 再ログイン / Re-sign in</button>
+  <div class="menu-note">※Claude のログイン切替は Claude Code CLI 側で行います</div>
+  <div class="menu-sep"></div>
+  <button type="button" class="menu-item" id="menu-claude-toggle">Claude statusLine 連携設定 / 解除</button>
+  <div class="menu-sep"></div>
+  <button type="button" class="menu-item" id="menu-check-version">アプリの更新を確認 / Check for updates</button>
+  <button type="button" class="menu-item" role="switch" aria-checked="false" id="menu-auto-install" hidden>アプリ更新を自動適用 OFF</button>
+  <button type="button" class="menu-item" id="menu-quit">Quit / アプリを終了</button>
+</div>
+
+<script type="module" src="./settings.js"></script></body></html>

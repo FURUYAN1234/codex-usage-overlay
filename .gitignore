@@ -134,3 +134,7 @@ scripts/publication-*.ps1
 
 !/docs/ai-council.png
 !/docs/assets/button-youtube.png
+!/dist/main/settings-window.js
+!/dist/main/settings-preload.cjs
+!/dist/renderer/settings.html
+!/dist/renderer/settings.js

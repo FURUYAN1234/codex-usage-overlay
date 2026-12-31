@@ -1,9 +1,11 @@
+import {EventEmitter} from 'node:events';
+import {createLoginManager} from './provider-login.js';
 import {app,shell} from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 
-export async function verify(normal,deluxe,read,alarms){
+export async function verify(normal,deluxe,read,alarms,settings,loginTest){
  const dir=process.env.CODEX_USAGE_DELUXE_QA;
  fs.mkdirSync(dir,{recursive:true});
  const file=path.join(dir,'checks.jsonl');
@@ -42,6 +44,124 @@ export async function verify(normal,deluxe,read,alarms){
    let w=deluxe.window;
    w.webContents.on('console-message',(_,level,message,line)=>{if(level>=2)log('renderer issue',line,message.slice(0,68))});
    await until(()=>w.isFullScreen());
+   const panel=async(owner,id)=>{
+     await click(owner,id)
+     await until(()=>settings.window&&!settings.window.webContents.isLoading())
+     const child=settings.window
+     assert.equal(child.getParentWindow(),owner)
+     if(owner.isVisible())await until(()=>child.isVisible())
+     await until(()=>js(child,"!!document.querySelector('#menu-check-version')?.textContent"))
+     assert.deepEqual(await js(child,"Array.from(document.querySelectorAll('[data-relogin]'),b=>b.dataset.relogin)"),['codex','antigravity','muse','grok'])
+     return child
+   }
+   const dismiss=async(child,id)=>{
+     await click(child,id)
+     await until(()=>!settings.window)
+   }
+   if(process.argv.includes('--settings-test')&&process.env.CODEX_USAGE_USER_DATA_DIR){
+     for(const folder of ['Desktop','Startup'])fs.mkdirSync(path.join(app.getPath('userData'),folder),{recursive:true})
+     const snapshot=view=>[view.id,view.getBounds(),view.isAlwaysOnTop(),view.isFullScreen(),read().ui.miniMode]
+     await until(()=>js(w,"!!document.getElementById('settings')?.title"))
+     // Exercise the normal UI and refresh callback without launching an OAuth flow.
+     let proc
+     Object.assign(loginTest.loginManager,createLoginManager({
+       ...loginTest.loginOptions,
+       resolveCommand:async id=>id==='codex'?{command:'fixture',args:[]}:null,
+       spawnProcess:()=>proc=Object.assign(new EventEmitter(),{kill(){}}),
+       openExternal:()=>assert.fail('unexpected external navigation')
+     }))
+     const diag=await js(w,"deluxe.diagnostics('apply',{logging:true,mcp:true})")
+     assert(diag.logging&&diag.mcp)
+     const endpoint=deluxe.testConnection()
+     assert(endpoint)
+     for(const mode of ['deluxe','mini','standard']){
+       if(mode==='mini'){await click(w,'mini');await until(()=>!deluxe.window&&read().ui.miniMode)}
+       if(mode==='standard'){await click(normal,'mini-expand');await until(()=>!read().ui.miniMode)}
+       const owner=mode==='deluxe'?w:normal
+       await pause(850)
+       if(mode==='standard'){await click(normal,'pin');await pause(300)}
+       const visibleCheck=process.argv.includes('--settings-visible-test')
+       if(visibleCheck){owner.showInactive();await until(()=>owner.isVisible())}
+       const initial=snapshot(owner)
+       const open=async()=>{
+         if(mode==='deluxe')await click(w,'settings')
+         return panel(owner,mode==='deluxe'?'accounts':mode==='mini'?'mini-settings':'app-menu')
+       }
+       for(const action of ['menuCancel','discard','menuApply']){
+         const child=await open()
+         if(mode==='deluxe'&&action==='menuCancel'){
+           const opened=Date.now()
+           await until(()=>js(w,"deluxe.diagnostics('status').then(s=>s.logging&&s.mcp&&s.lastWrite>"+opened+")"),20000)
+           assert.deepEqual(deluxe.testConnection(),endpoint)
+           log('diagnostics-continued',true)
+         }
+         if(action==='discard'){
+           if(mode==='mini'){
+             const login=id=>js(child,"document.querySelector('[data-relogin="+id+"]').click()")
+             await login('muse')
+             await until(()=>js(child,"!document.getElementById('result-muse').hidden"))
+             await login('codex')
+             await until(()=>read().ui.login.codex?.active&&!read().ui.login.codex.preparing)
+             await until(()=>js(child,"document.querySelector('[data-relogin=codex]').textContent.includes('Cancel')"))
+             await login('codex')
+             await until(()=>!read().ui.login.codex&&!read().refreshing,45000)
+             const count=loginTest.successfulReads.codex
+             await login('codex')
+             await until(()=>read().ui.login.codex?.active&&!read().ui.login.codex.preparing)
+             void loginTest.refreshCodex()
+             assert(read().refreshing)
+             const during=read().startedAt.codex
+             proc.emit('exit',0)
+             await until(()=>loginTest.successfulReads.codex>count&&read().startedAt.codex>during&&!read().refreshing,60000)
+             assert(await js(child,"document.getElementById('result-codex').textContent.includes('Signed in')"))
+             assert(read().ui.miniMode)
+             log('simulated-login-real-usage-refresh',true)
+           }
+           const data=read()
+           settings.publish({...data,ui:{...data.ui,login:{muse:{active:true,code:'TEST-ONLY'}}}})
+           await until(()=>js(child,"document.querySelector('[data-relogin=muse]').nextElementSibling.textContent.includes('TEST-ONLY')"))
+           settings.publish(read())
+           await until(()=>js(child,"document.querySelector('[data-relogin=muse]').nextElementSibling.hidden"))
+           assert(await js(child,"!JSON.stringify(localStorage).includes('TEST-ONLY')"))
+         }
+         if(visibleCheck){
+           assert(child.isVisible())
+           log('window-visible',mode,action,child.isVisible(),child.getParentWindow().id)
+         }
+         const old=await js(child,"document.documentElement.lang")
+         await js(child,"document.querySelector('#language').value=document.documentElement.lang==='ja'?'en':'ja'")
+         if(action==='menuApply'){
+           await js(child,"document.querySelector('#theme').value=document.documentElement.lang==='ja'?'dark':'light'")
+           await shot(child,mode+'-settings')
+           assert(await js(child,"document.querySelector('.menu-popover').scrollWidth<=innerWidth"))
+           await click(child,'menuShortcuts')
+           const support=await js(child,"settings.shortcut('startup','status')")
+           assert.equal(support,app.isPackaged?'absent':'unsupported')
+           await until(()=>js(child,"document.querySelector('[data-location=startup]')?.disabled==="+!app.isPackaged))
+           assert.equal(await js(child,"settings.shortcut('startup','refresh')"),'invalid')
+           await js(child,"document.getElementById('shortcutDialog').close()")
+         }
+         await dismiss(child,action)
+         await pause(350)
+         const lang=await js(owner,"document.documentElement.lang")
+         assert.equal(lang,action==='menuApply'?(old==='ja'?'en':'ja'):old)
+         if(mode==='standard'&&action==='menuApply'){
+           for(let i=0;i<2;i++){await click(normal,'pin');await pause(450)}
+         }
+         log(mode,action,lang,initial,snapshot(owner))
+         assert.deepEqual(snapshot(owner),initial)
+         if(mode==='deluxe'){
+           assert.equal(deluxe.window,w)
+           assert.deepEqual(deluxe.testConnection(),endpoint)
+         }
+       }
+     }
+     const oldPanel=await panel(normal,'app-menu')
+     deluxe.open()
+     await until(()=>deluxe.window?.isFullScreen()&&oldPanel.isDestroyed())
+     log('mode-switch-dismissed-settings',true)
+     log('pass',app.getVersion());pass=true;return
+   }
    if(process.argv.includes('--shortcut-test')&&process.env.CODEX_USAGE_USER_DATA_DIR){
      const root=app.getPath('userData')
      assert.equal(path.resolve(root),path.resolve(process.env.CODEX_USAGE_USER_DATA_DIR))
@@ -68,11 +188,13 @@ export async function verify(normal,deluxe,read,alarms){
        await waitLink(w,where)
        assert(!fs.existsSync(file));log('removed',where)
      }
-     await click(normal,'menuShortcuts')
-     await waitLink(normal,'startup')
+     await click(w,'normal');await until(()=>!deluxe.window)
+     const standard=await panel(normal,'app-menu')
+     await click(standard,'menuShortcuts')
+     await waitLink(standard,'startup')
      assert.equal(await js(normal,'codexUsage.shortcut("desktop","status")'),'absent')
      assert.equal(await js(normal,'codexUsage.shortcut("startup","refresh")'),'invalid')
-     log('standard',await js(normal,'document.getElementById("shortcutDialog").innerText'))
+     log('standard',await js(standard,'document.getElementById("shortcutDialog").innerText'))
      log('pass');pass=true;return
    }
    if((!app.isPackaged||process.argv.includes('--council-local-test'))&&['ui','live'].includes(process.env.AI_USAGE_COUNCIL_QA)){
@@ -377,15 +499,19 @@ export async function verify(normal,deluxe,read,alarms){
    await click(normal,'mini-toggle');await until(()=>read().ui.miniMode);
    await modes(normal);
    const mini=await shot(normal,'smallBar');assert.deepEqual(mini.overflow,[]);
-   await click(normal,'mini-settings');await until(()=>!read().ui.miniMode)
-   await until(()=>js(normal,"!document.getElementById('app-menu-popover').hidden"))
-   await js(normal,"{const a=document.getElementById('language');a.value='en';a.dispatchEvent(new Event('change'))}")
-   await modes(normal);await click(normal,'menuCancel');await click(normal,'app-menu')
-   assert(await js(normal,"document.getElementById('language').value==='ja'"))
-   await js(normal,"document.getElementById('language').value='en';document.getElementById('theme').value='auto'")
-   await click(normal,'menuApply');await click(normal,'app-menu')
-   assert(await js(normal,"document.getElementById('connectionHint').textContent.includes('Antigravity')&&document.documentElement.dataset.theme===(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')"))
-   await modes(normal,true);await shot(normal,'accountSettings');await click(normal,'app-menu');await shot(normal,'enStandard')
+   let child=await panel(normal,'mini-settings')
+   assert(read().ui.miniMode)
+   await js(child,"document.getElementById('language').value='en'")
+   await modes(normal);await dismiss(child,'menuCancel')
+   assert(read().ui.miniMode)
+   await click(normal,'mini-expand');await until(()=>!read().ui.miniMode)
+   child=await panel(normal,'app-menu')
+   assert(await js(child,"document.getElementById('language').value==='ja'"))
+   await js(child,"document.getElementById('language').value='en';document.getElementById('theme').value='auto'")
+   await dismiss(child,'menuApply')
+   child=await panel(normal,'app-menu')
+   assert(await js(child,"document.getElementById('connectionHint').textContent.includes('Antigravity')&&document.documentElement.dataset.theme===(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')"))
+   await modes(normal,true);await shot(child,'accountSettings');await dismiss(child,'discard');await shot(normal,'enStandard')
    await click(normal,'mini-toggle');await until(()=>read().ui.miniMode)
    await modes(normal,true);await shot(normal,'enMini')
    await click(normal,'mini-expand');await until(()=>!read().ui.miniMode)
