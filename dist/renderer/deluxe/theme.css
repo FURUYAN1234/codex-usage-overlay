@@ -43,6 +43,11 @@ html[data-theme=light] body:not(.alertBody){background:#edf3fa;color:#142a43}
 [data-theme=dark] :is(.error,.quota[data-level=danger] .amount){color:#ff98aa}
 [data-theme=dark] .quota[data-level=warning] .amount{color:#ffca73}
 
+/* Keep small labels legible on the light Standard backgrounds. */
+[data-theme=light] #full-main .chip-val.danger{color:#ab302e}
+[data-theme=light] #full-main .chip-val.muted{color:#56677c}
+[data-theme=light] #full-main .claude-step-num{background:#a65705}
+[data-theme=light] #full-main .claude-step.done .claude-step-num{background:#107541}
 /* Standard only. Deluxe uses .quota for the entire panel. */
 [data-theme=dark] #full-main .quota{background:#172a41;border-color:#314963}
 [data-theme=dark] #full-main :is(.provider-meta,.login-status,.chip-val){background:#213951;color:#c3d8ef}
@@ -56,7 +61,6 @@ html[data-theme=light] body:not(.alertBody){background:#edf3fa;color:#142a43}
 [data-theme=dark] #full-main :is(.chip-val.warning,.claude-step.active){background:#47341e;color:#ffda92;border-color:#96692d}
 [data-theme=dark] #full-main .claude-step-num{background:#774511;color:#fff}
 [data-theme=dark] #full-main .claude-step.done .claude-step-num{background:#185b46}
-[data-theme=dark] #full-main .track{background:#324962}
 [data-theme=dark] #full-main .fill{background:#64b9ff}
 [data-theme=dark] #full-main [data-provider=antigravity] .fill{background:#54d895}
 [data-theme=dark] #full-main [data-provider=muse] .fill{background:#c299ff}

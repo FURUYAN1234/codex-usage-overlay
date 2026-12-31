@@ -19,8 +19,8 @@ export async function checkStandardPalette(win,dir,scene){
      const v=x/255;
      return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
     },0);
-    const selector='.quota h2,.number,.remaining,.reset,.provider-meta,.provider-badge,.login-status,.error,.chip-val,.credit-note';
-    return [...document.querySelectorAll(selector)].filter(el=>el.getClientRects().length&&el.textContent.trim()).map(el=>{
+    const selector='.quota h2,.number,.remaining,.reset,.provider-meta,.provider-badge,.login-status,.error,.chip-val,.credit-note,.credit-value,.unit,.bucket-title,.claude-step-num,.claude-guide-lead,.claude-step-warn,.availability,.notice-box,.chevron';
+    return [...document.querySelectorAll('#full-main :is('+selector+')')].filter(el=>el.getClientRects().length&&el.textContent.trim()).map(el=>{
      let parent=el;
      while(parent.parentElement&&getComputedStyle(parent).backgroundColor==='rgba(0, 0, 0, 0)')parent=parent.parentElement;
      const fg=getComputedStyle(el).color,bg=getComputedStyle(parent).backgroundColor;

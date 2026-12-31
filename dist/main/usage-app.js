@@ -962,6 +962,16 @@ async function verifyOnce(){
     checks.authRecoveryRoutes=['codex','antigravity','muse','grok'].every(id=>signedOut.recoveryIds.includes('recover-'+id))
       &&signedOut.text.includes('Codexにログイン')&&!signedOut.text.includes('確認後に1回');
     const custom=await fixture({...allFive,claude:{data:{status:'setup_custom',integration:{hasCustom:true},buckets:[]}}});
+    checks.guideContrast=await checkStandardPalette(win,directory,'guide');
+    const low=normalizeUsage({rateLimits:{
+      primary:{usedPercent:85,windowDurationMins:300,resetsAt:sec+7200},
+      secondary:{usedPercent:96,windowDurationMins:10080,resetsAt:sec+259200}
+    }},now);
+    await fixture({...allFive,data:low});
+    checks.lowContrast=await checkStandardPalette(win,directory,'low');
+    await fixture({...allFive,data:low,grok:{data:{status:'unknown',buckets:[]}},
+      ui:{...allFive.ui,collapsed:{codex:true,grok:true}}});
+    checks.lowCollapsedContrast=await checkStandardPalette(win,directory,'low-collapsed');
     checks.claudeSetupPreserved=custom.text.includes('既存設定保護')&&!custom.text.includes('確認後に1回');
     const isolated=await fixture({...allFive,error:'Connection interrupted'});
     checks.retryOnlyOnFailure=isolated.recoveryIds.join()==='recover-codex'&&isolated.text.includes('このサービスだけ再照会');
@@ -1105,7 +1115,7 @@ async function verifyOnce(){
   }
   publish();await pause();const ui=await inspect();
   await capture('app.png');
-  await writeFile(path.join(directory,'live-verification.json'),JSON.stringify({
+  const report={
     observedAt:new Date().toISOString(),
     processId:process.pid,
     version:app.getVersion(),
@@ -1116,10 +1126,14 @@ async function verifyOnce(){
     checks,
     successfulReads,
     uiChecksPass:!failure&&
-      ["liveCodexAndAg","liveGrok","liveMuse","liveLayout","versionAndManual","appUpdatesMenu","refreshResponsive","liveManualRefresh","noRecoveryWhenHealthy","allRecoveryButtons","claudeRecovery","grokWaiting","grokRetryNotice","museFirstUse","museLogin","grokLogin","grokSample","allFiveSample","collapseSample","collapseIpc","reorderIpc","miniMode","miniSample","miniAllWindows","miniPrecision","miniRestore","appMenu","pinToggle","windowMaxRestore","windowMinRestore","traySummary","errorState","authRecoveryRoutes","claudeSetupPreserved","retryOnlyOnFailure"].every(name=>checks[name]===true)&&Object.values(checks).every(Boolean),
+      ["liveCodexAndAg","liveGrok","liveMuse","liveLayout","versionAndManual","appUpdatesMenu","refreshResponsive","liveManualRefresh","noRecoveryWhenHealthy","allRecoveryButtons","claudeRecovery","grokWaiting","grokRetryNotice","museFirstUse","museLogin","grokLogin","grokSample","allFiveSample","collapseSample","collapseIpc","reorderIpc","miniMode","miniSample","miniAllWindows","miniPrecision","miniRestore","appMenu","pinToggle","windowMaxRestore","windowMinRestore","traySummary","errorState","authRecoveryRoutes","claudeSetupPreserved","retryOnlyOnFailure","quotaContrast","errorContrast","collapsedContrast","guideContrast","lowContrast","lowCollapsedContrast"].every(name=>checks[name]===true)&&Object.values(checks).every(Boolean),
     failure
-  },null,2));
-  if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1')app.quit();
+  };
+  await writeFile(path.join(directory,'live-verification.json'),JSON.stringify(report,null,2));
+  if(process.env.CODEX_USAGE_EXIT_AFTER_VERIFY==='1'){
+    if(!report.uiChecksPass)return app.exit(1);
+    app.quit();
+  }
 }
 
 const handoff=instanceHandoff(app);
