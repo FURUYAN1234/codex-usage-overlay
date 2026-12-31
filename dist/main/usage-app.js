@@ -218,16 +218,15 @@ function autoCollapseUnsubscribed(providerId,unsubscribed){
   }
 }
 
-function moveProvider(providerId,direction){
-  if(!PROVIDER_IDS.includes(providerId)||(direction!=='up'&&direction!=='down'))return;
-  const order=[...normalizeProviderOrder(state.ui.providerOrder)];
-  const idx=order.indexOf(providerId);
-  const swap=direction==='up'?idx-1:idx+1;
-  if(idx<0||swap<0||swap>=order.length)return;
-  [order[idx],order[swap]]=[order[swap],order[idx]];
+function moveProvider(providerId,direction,index){
+  const order=normalizeProviderOrder(state.ui.providerOrder);
+  const from=order.indexOf(providerId);
+  const to=direction==='up'?from-1:direction==='down'?from+1:direction==='reorder'?index:null;
+  if(from<0||!Number.isInteger(to)||to<0||to>=order.length||from===to)return;
+  order.splice(from,1);
+  order.splice(to,0,providerId);
+  updateConfig({ui:{providerOrder:order}});
   state={...state,ui:{...state.ui,providerOrder:order}};
-  const config=getConfig();
-  updateConfig({ui:{...config.ui,providerOrder:order}});
   publish();
 }
 

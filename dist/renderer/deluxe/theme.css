@@ -59,3 +59,6 @@ html[data-theme=light] .provider:hover{background:#e6f1fc}
 
 [data-theme=light] #panels,[data-theme=light] .panelMenu{background:#f9fcff;color:var(--text);border-color:var(--line)}
 [data-theme=light] .panelMenu .apply{background:#006c85;color:white}
+html[data-theme=light] #providers.reordering .provider:hover{background:none;color:var(--dim)}
+html[data-theme=light] #providers.reordering .provider.dragging,html[data-theme=light] #providers.reordering .provider.dragging:hover{background:color-mix(in srgb,var(--cyan) 10%,#fff);border-color:var(--cyan)}
+html[data-theme=light] .provider.dropBefore::before,html[data-theme=light] .provider.dropAfter::after{background:var(--cyan);box-shadow:0 0 6px color-mix(in srgb,var(--cyan) 40%,transparent)}

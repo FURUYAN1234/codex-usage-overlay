@@ -490,3 +490,15 @@ main>section .fold:disabled{visibility:hidden}
 header #openCouncil{height:2.55em;gap:6px;padding:0 .75em;border:1px solid color-mix(in srgb,var(--cyan) 40%,var(--line));color:var(--cyan);background:color-mix(in srgb,var(--cyan) 8%,var(--panel));white-space:nowrap;font:600 var(--tool-size)/1 "Segoe UI","Yu Gothic UI",sans-serif}
 header #openCouncil:hover{border-color:var(--cyan)}
 @media(max-width:1450px){header #openCouncil svg{display:none}}
+
+/* 利用枠パネル内のプロバイダー行ドラッグ並べ替え */
+.provider{position:relative;cursor:grab}
+.provider .symbol{touch-action:none}
+#providers.reordering .provider,#providers.reordering .provider:hover{background:transparent;color:var(--dim)}
+#providers.reordering .provider.dragging,#providers.reordering .provider.dragging:hover{opacity:.48;background:color-mix(in srgb,var(--accent,var(--cyan)) 12%,transparent);border-color:color-mix(in srgb,var(--accent,var(--cyan)) 55%,var(--line))}
+#providers.reordering.outside .provider.dragging{opacity:.35;border-style:dashed}
+.provider.dropBefore::before,.provider.dropAfter::after{content:"";position:absolute;left:4px;right:4px;height:3px;border-radius:3px;background:var(--cyan);box-shadow:0 0 10px color-mix(in srgb,var(--cyan) 65%,transparent);pointer-events:none;z-index:2}
+.provider.dropBefore::before{top:-2px}
+.provider.dropBefore:first-child::before{top:0}
+.provider.dropAfter::after{bottom:0}
+body.providerDragging,body.providerDragging .provider{cursor:grabbing}

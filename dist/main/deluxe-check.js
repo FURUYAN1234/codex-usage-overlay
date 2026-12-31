@@ -44,6 +44,100 @@ export async function verify(normal,deluxe,read,alarms,settings,loginTest){
    let w=deluxe.window;
    w.webContents.on('console-message',(_,level,message,line)=>{if(level>=2)log('renderer issue',line,message.slice(0,68))});
    await until(()=>w.isFullScreen());
+   if(process.argv.includes('--quota-order-test')&&process.env.CODEX_USAGE_USER_DATA_DIR){
+     const wc=w.webContents;
+     const order=()=>js(w,"Array.from(document.querySelectorAll('#providers .provider'),el=>el.id.slice(2))");
+     const checkOrder=async expected=>{
+       await until(async()=>(await order()).join()===expected.join());
+       assert.deepEqual(read().ui.providerOrder,expected);
+       assert.equal(await js(w,"document.querySelector('#detail').open"),false);
+       log('order',expected);
+     };
+     const initial=['codex','antigravity','muse','claude','grok'];
+     const moved=['grok',...initial.slice(0,-1)];
+     await until(async()=>(await order()).length===5);
+     await pause(900);
+     if(process.argv.includes('--check-restart')){
+       await checkOrder(moved);
+       await click(w,'normal');await until(()=>!deluxe.window);
+       const list=selector=>js(normal,"Array.from(document.querySelectorAll('"+selector+"'),el=>el.dataset.provider)");
+       assert.deepEqual(await list('.provider-section'),moved);
+       await click(normal,'mini-toggle');await until(()=>read().ui.miniMode);
+       await until(async()=>(await list('.mini-gauge')).join()===moved.join());
+       log('restart-standard-mini',true);pass=true;return;
+     }
+     await checkOrder(initial);
+     wc.debugger.attach();
+     const send=(type,point)=>wc.debugger.sendCommand('Input.dispatchMouseEvent',{
+       type,...point,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1
+     });
+     const point=(id,fraction=.5)=>js(w,"(()=>{const r=document.getElementById('q_"+id+"').getBoundingClientRect();return {x:r.left+r.width/3,y:r.top+r.height*"+fraction+"}})()");
+     const start=async(id,dest)=>{
+       await send('mousePressed',await point(id));
+       await send('mouseMoved',dest);
+     };
+     const release=async dest=>{await send('mouseReleased',dest);await pause(120)};
+     const crop=async name=>{
+       wc.invalidate();await wc.capturePage(undefined,{stayHidden:true,stayAwake:true});await pause(400);
+       const rect=await js(w,"(()=>{const {x,y,width,height}=document.querySelector('.quota').getBoundingClientRect();return {x,y,width,height}})()");
+       for(const key in rect)rect[key]=Math.round(rect[key]*wc.getZoomFactor());
+       const img=await wc.capturePage(rect,{stayHidden:true,stayAwake:true});
+       fs.writeFileSync(path.join(dir,name+'.png'),img.toPNG());
+     };
+     await until(()=>js(w,"document.querySelectorAll('#providers .limit').length>=5"),25000);
+     await js(w,"document.documentElement.dataset.theme='dark'");
+     await crop('before');
+     let dest=await point('codex',.15);
+     await start('grok',dest);await crop('drag');
+     await release(dest);await checkOrder(moved);
+     await crop('after');
+     dest=await point('claude',.85);
+     await start('grok',dest);await release(dest);await checkOrder(initial);
+     dest=await point('antigravity',.15);
+     await start('claude',dest);await release(dest);
+     await checkOrder(['codex','claude','antigravity','muse','grok']);
+     dest=await point('muse',.85);
+     await start('claude',dest);await release(dest);await checkOrder(initial);
+     await start('codex',{x:2,y:2});await release({x:2,y:2});await checkOrder(initial);
+     await start('codex',dest);
+     await wc.debugger.sendCommand('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+     await release(dest);await checkOrder(initial);assert(w.isFullScreen());
+     await js(w,"for(const args of [null,{id:'other',index:0},...[-1,5,1.5,'2',null].map(index=>({id:'codex',index}))])deluxe.action('reorder',args)");
+     await pause(120);await checkOrder(initial);
+     await js(w,"window.clickTrace=[];for(const t of ['pointerdown','pointermove','pointerup','click'])window.addEventListener(t,e=>clickTrace.push([t,e.target.closest('.provider')?.id,e.clientX,e.clientY,e.target.tagName]),{capture:true,once:true})");
+     const p=await point('antigravity');
+     await send('mousePressed',p);
+     await js(w,"window.dispatchEvent(new StorageEvent('storage',{key:'language'}))");
+     await send('mouseMoved',{x:p.x+1,y:p.y+1});await release(p);
+     log('click',await js(w,"window.clickTrace"));
+     await until(()=>js(w,"document.querySelector('#detail').open"));
+     await click(w,'up');await checkOrder(['antigravity','codex','muse','claude','grok']);
+     await click(w,'q_antigravity');await click(w,'down');await checkOrder(initial);
+     const swipe=async(from,to)=>{
+       const touch=(type,...touchPoints)=>wc.debugger.sendCommand('Input.dispatchTouchEvent',{type,touchPoints});
+       await touch('touchStart',from);
+       await touch('touchMove',{x:from.x,y:(from.y+to.y)/2});
+       await touch('touchMove',to);
+       await touch('touchEnd');await pause(180);
+     };
+     const symbol=id=>js(w,"(()=>{const r=document.querySelector('#q_"+id+" .symbol').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
+     await js(w,"$('providers').style.maxHeight='160px'");
+     const top=await point('codex',.2);
+     await swipe({...top,y:top.y+100},top);await checkOrder(initial);
+     await until(()=>js(w,"$('providers').scrollTop>0"));
+     log('touch-scroll',await js(w,"$('providers').scrollTop"));
+     await js(w,"$('providers').style.maxHeight='';$('providers').scrollTop=0");
+     await pause(350);
+     await swipe(await symbol('grok'),await point('codex',.15));await checkOrder(moved);
+     await swipe(await symbol('grok'),await point('claude',.85));await checkOrder(initial);
+     log('touch-icon-and-row',true);
+     await js(w,"document.documentElement.dataset.theme='light';localStorage.language='en';window.dispatchEvent(new StorageEvent('storage',{key:'language'}))");
+     dest=await point('codex',.15);
+     await start('grok',dest);await crop('light');
+     await release(dest);await checkOrder(moved);
+     wc.debugger.detach();
+     log('quota-drag-pass');pass=true;return;
+   }
    const panel=async(owner,id)=>{
      await click(owner,id)
      await until(()=>settings.window&&!settings.window.webContents.isLoading())

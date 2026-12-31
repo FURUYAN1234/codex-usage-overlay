@@ -170,3 +170,87 @@ export function setupBoard(){
  wide.addEventListener('change',arrange);narrow.addEventListener('change',arrange)
  arrange()
 }
+
+// 押下中に行の中身を置き換えると、Chromium がクリックを発行しない。
+export function setupProviderOrder(list,onReorder){
+ let drag=null,blockClick=false,pendingRender=null
+ function clearMarkers(){
+  for(const row of list.children)row.classList.remove('dropBefore','dropAfter')
+ }
+ function reset(){
+  if(!drag)return
+  const {row,pointerId}=drag
+  drag=null
+  if(pendingRender){
+   requestAnimationFrame(pendingRender)
+   pendingRender=null
+  }
+  if(row.hasPointerCapture(pointerId))row.releasePointerCapture(pointerId)
+  clearMarkers()
+  row.classList.remove('dragging')
+  list.classList.remove('reordering','outside')
+  document.body.classList.remove('providerDragging')
+ }
+ function target({clientX:x,clientY:y}){
+  const box=list.getBoundingClientRect()
+  const outside=x<box.left||x>box.right||y<box.top||y>box.bottom
+  list.classList.toggle('outside',outside)
+  clearMarkers()
+  if(outside)return -1
+  const others=[...list.children].filter(row=>row!==drag.row)
+  const before=others.find(row=>{
+   const r=row.getBoundingClientRect()
+   return y<r.top+r.height/2
+  })
+  const index=before?others.indexOf(before):others.length
+  if(index===drag.from)return -1
+  if(before)before.classList.add('dropBefore')
+  else others.at(-1).classList.add('dropAfter')
+  return index
+ }
+ list.addEventListener('pointerdown',e=>{
+  const row=e.target.closest('button.provider')
+  if(!row||drag||dragging||e.button!==0||!e.isPrimary)return
+  blockClick=false
+  // 指で行をスワイプするときはスクロールを優先する。
+  if(e.pointerType==='touch'&&!e.target.closest('.symbol'))return
+  drag={row,pointerId:e.pointerId,x:e.clientX,y:e.clientY,from:[...list.children].indexOf(row),active:false}
+ })
+ window.addEventListener('pointermove',e=>{
+  if(e.pointerId!==drag?.pointerId)return
+  if(!(e.buttons&1)){reset();return}
+  if(!drag.active){
+   if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return
+   drag.row.setPointerCapture(e.pointerId)
+   drag.active=blockClick=true
+   drag.row.classList.add('dragging')
+   list.classList.add('reordering')
+   document.body.classList.add('providerDragging')
+  }
+  target(e)
+ })
+ window.addEventListener('pointerup',e=>{
+  if(e.pointerId!==drag?.pointerId)return
+  const id=drag.row.id.slice(2),index=drag.active?target(e):-1
+  reset()
+  if(index>=0)onReorder(id,index)
+ })
+ window.addEventListener('pointercancel',e=>{if(e.pointerId===drag?.pointerId)reset()})
+ list.addEventListener('lostpointercapture',e=>{
+  if(e.pointerId===drag?.pointerId&&e.target===drag.row)reset()
+ })
+ window.addEventListener('blur',reset)
+ // Escで中止してから指を離した場合もクリックが届く。キーボードの操作は通す。
+ list.addEventListener('click',e=>{
+  if(blockClick&&e.detail){e.preventDefault();e.stopPropagation()}
+ },true)
+ return {
+  reset,
+  deferRender(render){
+   if(!drag)return false
+   pendingRender=render
+   return true
+  },
+  cancel(){if(!drag?.active)return false;reset();return true}
+ }
+}

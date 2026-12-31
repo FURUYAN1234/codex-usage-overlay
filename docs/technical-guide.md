@@ -1,4 +1,10 @@
-# AI Usage v1.8.6 · Technical guide / 技術解説
+# AI Usage v1.8.7 · Technical guide / 技術解説
+
+## 1.8.7 · 表示順の保存 / Saving the display order
+
+デラックスの利用枠では、ポインターが6ピクセル移動するとドラッグを開始します。各行の中央を基準に挿入位置を示し、離したときにAIのIDと移動先を一度だけ送ります。メインプロセスはIDと位置を検査し、既存の上下ボタンと同じ設定 `ui.providerOrder` に保存します。押下中に届く残量は最新値を保持し、操作終了後にまとめて描画します。
+
+Deluxe starts a drag after six pixels of movement. Row midpoints determine the insertion line. On drop the main process validates the provider ID and destination, then writes the same `ui.providerOrder` used by the arrow buttons. While a row is pressed, readings continue to update in memory. Rendering resumes with the latest values after release or cancellation.
 
 ## Deluxe data flow / デラックス表示の取得経路
 

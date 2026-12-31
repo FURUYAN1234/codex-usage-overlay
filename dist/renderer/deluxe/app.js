@@ -1,7 +1,7 @@
 import {openShortcuts} from './shortcuts.js'
 import {themes,themeMode,applyTheme,googleHint,sleepOptions} from './theme.js'
 import {openDiagnostics} from './diagnostics.js'
-import {arrange,setupBoard,resetBoard,localizeBoard,panelMenu,panelChoices,saveChoices} from './board.js'
+import {arrange,setupBoard,resetBoard,localizeBoard,panelMenu,panelChoices,saveChoices,setupProviderOrder} from './board.js'
 'use strict'
 const $=id=>document.getElementById(id),state={},pad=n=>('0'+n).slice(-2)
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -212,14 +212,16 @@ function lineLabel(w,id){
  return label
 }
 function quota(){
+ if(providerOrder.deferRender(quota))return
  for(const id of order){
   const [name,color,path]=providers[id],q=state[id],age=Date.now()-q?.at
   const list=age<900000&&age>=-60000?q.windows.filter(w=>Number.isFinite(w.percent)&&(!w.reset||w.reset>Date.now())):[]
   let el=$('q_'+id)
   if(!el){
-   el=document.createElement('button');el.className='provider';el.id='q_'+id
+   el=document.createElement('button');el.type='button';el.className='provider';el.id='q_'+id;el.draggable=false
    $('providers').append(el);el.onclick=()=>showQuota(id)
   }
+  el.title=tr('クリックで詳細 · ドラッグで並べ替え','Click for details · Drag to reorder')
   const reason=!q||q.refreshing?tr("取得中","Checking"):q.failed?tr("取得失敗","Unavailable"):q.windows.length?tr("期限切れ","Expired"):q.status==='pending'?tr("反映待ち","Pending"):tr("未取得","Unavailable")
   const credit=q?.credits?.balance!=null&&list.length?tr("残高 ","Credits ")+Number(q.credits.balance).toFixed(2):''
   const meta=[credit,q?.source==='T3'?'T3':'',q?.at?hm(q.at)+tr(" 確認"," checked"):''].filter(Boolean).join(' · ')
@@ -484,11 +486,15 @@ $('screens').onclick=async()=>{
 window.onkeydown=e=>{
  if(e.ctrlKey&&e.code==='Comma'){
   e.preventDefault()
+  providerOrder.reset()
   if(!document.querySelector('dialog[open]'))settings('language')
   return
  }
  if(document.querySelector('dialog[open]'))return
- if(e.key==='Escape')deluxe.action('escape')
+ if(e.key==='Escape'){
+  if(providerOrder.cancel()){e.preventDefault();return}
+  deluxe.action('escape')
+ }
  if(e.key==='F11'){e.preventDefault();deluxe.action('full')}
 }
 function receive(key,value){
@@ -507,7 +513,7 @@ function receive(key,value){
  if(key==='tokens'){state.tokenError=false;showTokens(value)}
  if(key==='turns'){activityStats(value);showJobs()}
  if(key==='usage'){
-  if(order.join()!==value.order.join())$('providers').replaceChildren()
+  if(order.join()!==value.order.join()){providerOrder.reset();$('providers').replaceChildren()}
   order=value.order
   Object.assign(state,value.rows)
   $('version').textContent='AI USAGE DELUXE　v'+value.version
@@ -516,6 +522,7 @@ function receive(key,value){
  if(key==='tokenError'&&value){$('tokenCount').textContent=tr("取得失敗","Unavailable");$('modelRows').textContent=tr("再取得待ち","Pending");$('daily').textContent='';$('split').textContent=''}
  if(key==='cooldown'){$('refresh').disabled=true;setTimeout(()=>{$('refresh').disabled=!!state.refreshing},Math.max(0,value-Date.now()))}
 }
+const providerOrder=setupProviderOrder($('providers'),(id,index)=>deluxe.action('reorder',{id,index}))
 deluxe.listen(receive)
 if(deluxe.testing)Object.defineProperties(window,{state:{get:()=>state},selected:{get:()=>selected},dayEvents:{value:dayEvents},excludeCache:{get:()=>excludeCache},$:{value:$},number:{value:number},clock:{value:clock},dayOf:{value:dayOf}})
 setupBoard();localize();deluxe.action('zone',zone);deluxe.alarms('zone',localStorage.zone||'auto');deluxe.alarms('ringing').then(v=>receive('ringing',!!v?.length));setInterval(clock,1000)

@@ -131,6 +131,7 @@ scripts/publication-*.ps1
 !/dist/renderer/deluxe/theme.js
 !/dist/renderer/deluxe/timeline.js
 !/scripts/render-guide.mjs
+!/scripts/open-preview.ps1
 
 !/docs/ai-council.png
 !/docs/assets/button-youtube.png

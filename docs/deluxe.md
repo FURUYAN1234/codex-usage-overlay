@@ -1,4 +1,4 @@
-# AI Usage デラックス v1.8.6　操作ガイド / Manual
+# AI Usage デラックス v1.8.7　操作ガイド / Manual
 
 ## はじめに / Getting started
 
@@ -184,9 +184,9 @@ Choose bundled kome (three sizes of one voice) or an installed Japanese Windows 
 
 ### 利用枠 / Quotas
 
-残り20%未満を警告色で示します。行を押すと取得元とリセット時刻、並べ替えが開きます。15分以上前の値は外し、T3からの補完値に印を付けます。
+残り20%未満を警告色で示します。AIの行（タッチはアイコン）を上下にドラッグし、挿入線で離すと全モードに順序を保存します。Escで中止。クリックで取得元、リセット時刻、上下ボタンを表示します。15分以上前の値は外し、T3からの補完値に印を付けます。
 
-Quotas below 20% use a warning color. Open a row for the source, reset time and reordering. Readings older than 15 minutes are omitted. T3 fallback readings are labeled.
+Quotas below 20% use a warning color. Drag an AI row (on touch, its icon) to the line to save the order across modes. Esc cancels. Click for source, reset time and Up/Down controls. Readings older than 15 minutes are omitted. T3 fallback readings are labeled.
 
 ### 実行履歴 / Activity
 

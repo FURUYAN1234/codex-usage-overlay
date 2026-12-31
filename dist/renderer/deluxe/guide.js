@@ -31,7 +31,7 @@ export const sections=[
  ['通知','Notification','時刻になると中央のCGの色が変わり通知が開きます。停止または設定した間隔で再通知を選べます。再生は1回・3回・停止までから選びます。スリープやアプリ終了中は発報しません。','At the scheduled time, the orb changes color and a notification opens. Stop or snooze for your chosen interval. Choose once, three times or until stopped. The app cannot alert while closed or while the PC sleeps.'],
  ['音声合成','Speech synthesis','内蔵のkome（3種類は同じ声）と、このPCにあるWindowsの日本語音声から選びます。「声を聴く」で比較できます。選んだ声が使えない場合は画面でお知らせします。','Choose bundled kome (three sizes of one voice) or an installed Japanese Windows voice. Compare with Hear voice. If a voice becomes unavailable, an error appears on screen.']]],
  ['数値の見方','Understanding readings',[
- ['利用枠','Quotas','残り20%未満を警告色で示します。行を押すと取得元とリセット時刻、並べ替えが開きます。15分以上前の値は外し、T3からの補完値に印を付けます。','Quotas below 20% use a warning color. Open a row for the source, reset time and reordering. Readings older than 15 minutes are omitted. T3 fallback readings are labeled.'],
+ ['利用枠','Quotas','残り20%未満を警告色で示します。AIの行（タッチはアイコン）を上下にドラッグし、挿入線で離すと全モードに順序を保存します。Escで中止。クリックで取得元、リセット時刻、上下ボタンを表示します。15分以上前の値は外し、T3からの補完値に印を付けます。','Quotas below 20% use a warning color. Drag an AI row (on touch, its icon) to the line to save the order across modes. Esc cancels. Click for source, reset time and Up/Down controls. Readings older than 15 minutes are omitted. T3 fallback readings are labeled.'],
  ['実行履歴','Activity','直近24時間に開始したT3処理を集計します。完了率は完了÷（完了＋失敗）です。中央値とP95は完了処理の所要時間で、ツールや入力待ちも含みます。','Runs started in the last 24 hours are counted. Success is completions divided by completions plus failures. Median and P95 include tools and waiting time for completed runs.'],
  ['トークン','Tokens','T3の7日分はUTC基準です。キャッシュ込み・除外は日別とモデル別の双方に適用されます。取得できない集計元は含みません。請求額への換算は行いません。','The seven-day T3 window uses UTC. The cache switch affects daily and model totals. Unavailable sources are excluded. Counts are not converted to billing amounts.'],
  ['PC情報','PC telemetry','グラフの下に温度、電力、通信量などを表示します。「全項目」でグラフと4つの表を一覧表示。広い画面では右側が2段に広がります。「標準に戻す」で元の配置に戻ります。GPUの元値が整数のとき小数部は00です。Strataはローカル接続状態を表示します。','See temperature, power and traffic below the graphs. All sensors combines graphs and four tables across two rows on wide screens. Select Restore layout to return. Integer GPU readings end in .00. Strata reports local connectivity.']]],
@@ -50,7 +50,7 @@ export const sections=[
  ['出典・ライセンス','Sources and licenses','内閣府「国民の祝日」CSVを加工。kome-ttsはApache License 2.0。ライセンスと帰属は同梱のdocs/kome-ttsに収録しています。','Adapted from the Cabinet Office holiday CSV. The bundled kome-tts engine is under Apache License 2.0. See docs/kome-tts for notices and licenses.']]]
 ]
 export function markup(){
- return sections.map(([ja,en,items],i)=>'<article><div class="guideTitle"><b>AI Usage</b>　/　1.8.6　　0'+(i+1)+'　　'+ja+'　·　'+en+'</div>'+items.map(([j,e,a,b])=>'<div class="guidePair"><div><h3>'+j+'</h3>'+a+'</div><div lang="en"><h3>'+e+'</h3>'+b+'</div></div>').join('')+'</article>').join('')
+ return sections.map(([ja,en,items],i)=>'<article><div class="guideTitle"><b>AI Usage</b>　/　1.8.7　　0'+(i+1)+'　　'+ja+'　·　'+en+'</div>'+items.map(([j,e,a,b])=>'<div class="guidePair"><div><h3>'+j+'</h3>'+a+'</div><div lang="en"><h3>'+e+'</h3>'+b+'</div></div>').join('')+'</article>').join('')
 }
 export function openGuide(){
  const d=document.createElement('dialog')

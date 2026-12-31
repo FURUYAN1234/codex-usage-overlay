@@ -159,6 +159,7 @@ export function createDeluxe({normal,read,refreshAll,move,restore,openSettings,c
     else if(name==='escape')win.setFullScreen(false);
     else if(name==='refresh')void refresh(true);
     else if(name==='up'||name==='down')move(id,name);
+    else if(name==='reorder')move(id?.id,name,id?.index);
   });
   return {open,publish,councilOpen:openCouncil.isOpen,...(testing?{testConnection:diag.connection}:{}),get window(){return win},close(name){target=name;win?.close()}};
 }
