@@ -42,6 +42,28 @@ html[data-theme=light] body:not(.alertBody){background:#edf3fa;color:#142a43}
 [data-theme=dark] .quota:not([data-level=warning]):not([data-level=danger]) .amount{color:#78def1}
 [data-theme=dark] :is(.error,.quota[data-level=danger] .amount){color:#ff98aa}
 [data-theme=dark] .quota[data-level=warning] .amount{color:#ffca73}
+
+/* Standard only. Deluxe uses .quota for the entire panel. */
+[data-theme=dark] #full-main .quota{background:#172a41;border-color:#314963}
+[data-theme=dark] #full-main :is(.provider-meta,.login-status,.chip-val){background:#213951;color:#c3d8ef}
+[data-theme=dark] #full-main :is(.chevron,.quota[data-level=unknown] .number,.credit-value.unknown){color:#b6cde6}
+[data-theme=dark] #full-main .provider-badge.codex{background:#163b60;color:#a6d7ff}
+[data-theme=dark] #full-main .provider-badge.antigravity{background:#123d36;color:#91e9b7}
+[data-theme=dark] #full-main .provider-badge.muse{background:#392c59;color:#ddc0ff}
+[data-theme=dark] #full-main .provider-badge.claude{background:#49321f;color:#ffcc92}
+[data-theme=dark] #full-main .provider-badge.grok{background:#1d4557;color:#c1edff}
+[data-theme=dark] #full-main :is(.error,.chip-val.danger,.claude-step-warn){background:#452330;color:#ffb7c4;border-color:#8c465a}
+[data-theme=dark] #full-main :is(.chip-val.warning,.claude-step.active){background:#47341e;color:#ffda92;border-color:#96692d}
+[data-theme=dark] #full-main .claude-step-num{background:#774511;color:#fff}
+[data-theme=dark] #full-main .claude-step.done .claude-step-num{background:#185b46}
+[data-theme=dark] #full-main .track{background:#324962}
+[data-theme=dark] #full-main .fill{background:#64b9ff}
+[data-theme=dark] #full-main [data-provider=antigravity] .fill{background:#54d895}
+[data-theme=dark] #full-main [data-provider=muse] .fill{background:#c299ff}
+[data-theme=dark] #full-main [data-provider=claude] .fill{background:#ffae69}
+[data-theme=dark] #full-main [data-provider=grok] .fill{background:#a7dcea}
+[data-theme=dark] #full-main .quota[data-level=warning] .fill{background:#ffca73}
+[data-theme=dark] #full-main .quota[data-level=danger] .fill{background:#ff879b}
 html .alertBody{color-scheme:dark}
 
 [data-theme=light] .provider .row .symbol,[data-theme=light] .limit b:not(.low),[data-theme=light] .ranking b,[data-theme=light] .metric b{color:#10576e}

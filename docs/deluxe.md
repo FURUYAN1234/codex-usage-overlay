@@ -1,4 +1,4 @@
-# AI Usage デラックス v1.8.7　操作ガイド / Manual
+# AI Usage デラックス v1.8.8　操作ガイド / Manual
 
 ## はじめに / Getting started
 

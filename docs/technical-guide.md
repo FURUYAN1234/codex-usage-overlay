@@ -1,4 +1,10 @@
-# AI Usage v1.8.7 · Technical guide / 技術解説
+# AI Usage v1.8.8 · Technical guide / 技術解説
+
+## 1.8.8 · 標準モードの配色 / Standard mode colors
+
+ダーク表示では標準モードの利用枠、取得状況、折りたたみ時の残量に暗い背景を指定します。検証時は通常、エラー、折りたたみの各状態で、ライトとダークの両方について描画後の文字色と背景色を取得し、コントラスト比が4.5対1以上かを確認します。
+
+Standard mode uses dark surfaces for quota cards, status labels and collapsed values in the dark theme. Verification checks rendered text against its background in both themes, including error and collapsed states, with a minimum contrast ratio of 4.5 to 1.
 
 ## 1.8.7 · 表示順の保存 / Saving the display order
 

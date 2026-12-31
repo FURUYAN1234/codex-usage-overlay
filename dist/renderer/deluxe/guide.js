@@ -50,7 +50,7 @@ export const sections=[
  ['出典・ライセンス','Sources and licenses','内閣府「国民の祝日」CSVを加工。kome-ttsはApache License 2.0。ライセンスと帰属は同梱のdocs/kome-ttsに収録しています。','Adapted from the Cabinet Office holiday CSV. The bundled kome-tts engine is under Apache License 2.0. See docs/kome-tts for notices and licenses.']]]
 ]
 export function markup(){
- return sections.map(([ja,en,items],i)=>'<article><div class="guideTitle"><b>AI Usage</b>　/　1.8.7　　0'+(i+1)+'　　'+ja+'　·　'+en+'</div>'+items.map(([j,e,a,b])=>'<div class="guidePair"><div><h3>'+j+'</h3>'+a+'</div><div lang="en"><h3>'+e+'</h3>'+b+'</div></div>').join('')+'</article>').join('')
+ return sections.map(([ja,en,items],i)=>'<article><div class="guideTitle"><b>AI Usage</b>　/　1.8.8　　0'+(i+1)+'　　'+ja+'　·　'+en+'</div>'+items.map(([j,e,a,b])=>'<div class="guidePair"><div><h3>'+j+'</h3>'+a+'</div><div lang="en"><h3>'+e+'</h3>'+b+'</div></div>').join('')+'</article>').join('')
 }
 export function openGuide(){
  const d=document.createElement('dialog')

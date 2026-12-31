@@ -954,6 +954,8 @@ async function verifyOnce(){
     const resetUi=await fixture({...allFive,claude:{...allFive.claude,data:expiredClaude}});
     const previousSession=new Date(expiredClaude.updatedAt);
     checks.claudeRecovery=resetUi.recoveryIds.join()==='recover-claude'&&resetUi.text.includes('確認後に1回')&&resetUi.text.includes('前回 · '+(previousSession.getMonth()+1)+'/'+previousSession.getDate()+' ')&&!resetUi.overflow;
+    const {checkStandardPalette}=await import('./deluxe-check.js');
+    checks.quotaContrast=await checkStandardPalette(win,directory,'quota');
     await capture('sample-claude-recovery.png');
     const signedOut=await fixture({...allFive,error:'Sign in',signInNeeded:{codex:true,antigravity:true,muse:true},
       antigravity:{error:'Sign in'},muse:{error:'Sign in'},grok:{data:{status:'signed-out',buckets:[]}}});
@@ -963,6 +965,7 @@ async function verifyOnce(){
     checks.claudeSetupPreserved=custom.text.includes('既存設定保護')&&!custom.text.includes('確認後に1回');
     const isolated=await fixture({...allFive,error:'Connection interrupted'});
     checks.retryOnlyOnFailure=isolated.recoveryIds.join()==='recover-codex'&&isolated.text.includes('このサービスだけ再照会');
+    checks.errorContrast=await checkStandardPalette(win,directory,'retry');
     const startingUi=await fixture({...allFive,grok:{...allFive.grok,refreshing:true,stage:'service-starting'}});
     checks.grokWaiting=startingUi.text.includes('サービス起動待ち')&&startingUi.text.includes('前回 ')
       &&startingUi.grokNumbers[0]==='57'&&!startingUi.text.includes('Grok Buildにログイン')&&!startingUi.overflow;
@@ -990,6 +993,7 @@ async function verifyOnce(){
     // 折りたたみ検証（未加入サービスの折りたたみを模擬）
     ui=await fixture({...allFive,ui:{...allFive.ui,collapsed:{codex:false,antigravity:false,muse:true,claude:true}}});
     checks.collapseSample=ui.collapsed.join(',')==='muse,claude'&&!ui.overflow;
+    checks.collapsedContrast=await checkStandardPalette(win,directory,'collapsed');
     await capture('sample-collapsed.png');
 
     // 実際の IPC 経由で折りたたみ・並び替え・ミニモード・Pin・Hide を確認

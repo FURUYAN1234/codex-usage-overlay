@@ -5,6 +5,37 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 
+// Use the effective foreground and the first opaque ancestor, including badges
+// and status messages which have a background of their own.
+export async function checkStandardPalette(win,dir,scene){
+ const js=code=>win.webContents.executeJavaScript(code);
+ const original=await js('document.documentElement.dataset.theme');
+ const results={};
+ try{
+  for(const theme of ['dark','light']){
+   results[theme]=await js(`(()=>{
+    document.documentElement.dataset.theme='${theme}';
+    const lum=color=>color.match(/[0-9.]+/g).slice(0,3).reduce((sum,x,i)=>{
+     const v=x/255;
+     return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    },0);
+    const selector='.quota h2,.number,.remaining,.reset,.provider-meta,.provider-badge,.login-status,.error,.chip-val,.credit-note';
+    return [...document.querySelectorAll(selector)].filter(el=>el.getClientRects().length&&el.textContent.trim()).map(el=>{
+     let parent=el;
+     while(parent.parentElement&&getComputedStyle(parent).backgroundColor==='rgba(0, 0, 0, 0)')parent=parent.parentElement;
+     const fg=getComputedStyle(el).color,bg=getComputedStyle(parent).backgroundColor;
+     const a=lum(fg),b=lum(bg);
+     return {selector:el.className||el.tagName,fg,bg,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+    });
+   })()`);
+   await new Promise(resolve=>setTimeout(resolve,180));
+   fs.writeFileSync(path.join(dir,scene+'-'+theme+'.png'),(await win.capturePage()).toPNG());
+  }
+ }finally{await js('document.documentElement.dataset.theme='+JSON.stringify(original))}
+ fs.writeFileSync(path.join(dir,scene+'-contrast.json'),JSON.stringify(results,null,2));
+ return Object.values(results).every(rows=>rows.some(r=>r.selector==='number')&&rows.every(r=>r.ratio>=4.5));
+}
+
 export async function verify(normal,deluxe,read,alarms,settings,loginTest){
  const dir=process.env.CODEX_USAGE_DELUXE_QA;
  fs.mkdirSync(dir,{recursive:true});
