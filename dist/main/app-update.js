@@ -9,7 +9,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import path from 'node:path';
 
 const repo='FURUYAN1234/codex-usage-overlay';
-export const releases='https://github.com/'+repo+'/releases/latest';
+export const repository='https://github.com/'+repo;
 const latest='https://api.github.com/repos/'+repo+'/releases/latest';
 const maxSize=400*1024*1024;
 const versionPattern=/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
@@ -136,7 +136,8 @@ export async function prepareUpdate({install,current,asset,canCommit}){
     while(!ended&&Date.now()<end){
       if(await exists(marker(dir,'failed')))break;
       if(await exists(marker(dir,'ready'))){
-        if(!canCommit()||ended)throw Error('busy');
+        if(ended)throw Error('helper');
+        if(!canCommit())throw Error('busy');
         // Do not yield between the final busy check and the decision to quit.
         writeFileSync(marker(dir,'commit'),'commit',{flag:'wx'});
         return;

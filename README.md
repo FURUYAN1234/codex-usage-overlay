@@ -252,6 +252,7 @@ Codex can make three attempts within one read. A temporary connection failure ca
 
 - 初期設定は通知です。確認を省きたい場合のみ「アプリ更新を自動適用」をオンにします。旧版で自動適用がオンだった場合も、v1.8.9で改めて選べます。<br>Notifications are the default. Enable automatic installation if preferred, including after upgrading from older versions.
 - **v1.8.8以前の単体EXEから移行する方**は、今回だけ上の単体EXEを保存して開いてください。旧版の終了を求められたらトレイの「終了」→「再試行」。次回からはアプリ内で更新できます。<br>Users of older standalone versions need to open the new EXE once. Quit the old copy from the tray and retry if prompted.
+- 旧フォルダー版で更新を見送る表示が続く場合は、旧版を終了し、上のフォルダー版ZIPを新しい空のフォルダーに「すべて展開」して、`Codex Usage.exe` を開きます。スタートアップを使う場合は「この版に切替」を選びます。PCの保護設定は変更しないでください。<br>If an older folder build cannot update, quit it, extract the new folder ZIP into an empty directory, run `Codex Usage.exe` and switch your startup shortcut. Leave Windows protections enabled.
 - 両形式で既存の設定を引き継ぎます。旧版で両方の設定がすでにある場合は、上書きを避けるためそれぞれの設定を使います。<br>Existing preferences carry over. When two legacy profiles already exist, each keeps its own settings.
 
 - v1.5.5以前からは、旧版を終了し、新しいフォルダー版を空の専用フォルダーに展開してショートカットを更新します。ソースZIPにはビルド済みの実行ファイルは入っていません。<br>For v1.5.5 or earlier, quit, extract the new packaged folder build into an empty directory and update your shortcuts. The source ZIP contains no ready-to-run executable.

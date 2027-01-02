@@ -4,7 +4,7 @@ import {instanceHandoff} from './deluxe-instance.js';
 import {windowsShortcuts} from './deluxe-shortcuts.js';
 import {createDeluxe} from './deluxe-window.js';
 import {readGrokUsage,normalizeGrokUsage,grokRefreshResult,GROK_TIMEOUT_MS,GROK_STARTUP_TIMEOUT_MS,GROK_RETRY_MS} from '../monitor/grok-usage.js';
-import {findUpdate,prepareUpdate,acknowledgeUpdate,releases} from './app-update.js';
+import {findUpdate,prepareUpdate,acknowledgeUpdate,repository} from './app-update.js';
 import {app,dialog,clipboard,ipcMain,Menu,nativeImage,shell,Tray,globalShortcut} from 'electron';
 import {spawn} from 'node:child_process';
 import {appendFileSync,existsSync,renameSync,statSync} from 'node:fs';
@@ -59,7 +59,7 @@ let expiryTimer,lastClaudeKind;
 let win,tray,codexTimer,agTimer,museTimer,grokTimer,claudeWatcher,claudeWatchDebounce,claudeUpdateController;
 let agWatcher,agWatchDebounce,agAuthPollTimer,agPostLoginTimer;
 let agAuthCheckInFlight=null,lastAgAuthFingerprint=null,lastFocusCheckAt=0;
-let quitting=false,verified=false,verifying=false,lastFullHeight=null;
+let quitting=false,verified=false,verifying=false,fixtureActive=false,lastFullHeight=null;
 let collapsedTouched={codex:false,antigravity:false,muse:false,claude:false,grok:false};
 const inFlight={codex:null,antigravity:null,muse:null,claude:null,grok:null};
 const initialDone={codex:false,antigravity:false,muse:false,claude:false,grok:false};
@@ -174,7 +174,7 @@ function publish(){
   if(win&&!win.isDestroyed()&&!win.webContents.isDestroyed()&&!win.webContents.isCrashed()){
     const view=recoveryView(state,activeRecovery);
     lastClaudeKind=view.recovery.claude;
-    win.webContents.send('usage:state',view);
+    if(!fixtureActive)win.webContents.send('usage:state',view);
   }
   updateTrayAndTitle();
 }
@@ -672,7 +672,7 @@ function updateNotice(message,detail,type='info'){
 async function checkAppUpdate(manual=false){
   if(updating||quitting||process.env.CODEX_USAGE_VERIFY_DIR)return;
   if(!portable){
-    if(manual)void shell.openExternal(releases);
+    if(manual)void shell.openExternal(repository);
     return;
   }
   if(!manual&&updateBlocked()){scheduleUpdateCheck(60000);return;}
@@ -716,19 +716,22 @@ async function checkAppUpdate(manual=false){
     committed=true;
     lifecycle('update-restart');
     app.quit();
-  }catch{
+  }catch(error){
+    if(!quitting&&error?.message==='busy'){
+      scheduleUpdateCheck(60000);
+      return;
+    }
     lifecycle('update-failed',phase);
     if(!quitting&&(manual||phase==='installing')){
-      if(phase==='installing'&&state.ui.autoInstall){
-        updateConfig({autoInstallUpdates:false,updatePreferenceSet:true});
-        state.ui.autoInstall=false;
-        rebuildTray();
-      }
       if(phase==='checking'){
         await updateNotice('更新を確認できません / Check failed','現在の版をそのまま使えます。しばらくしてから再度お試しください。','warning');
       }else{
-        await updateNotice('更新を見送りました / Update skipped',
-          '現在の版を引き続き使えます。通信と保存先の書き込み権限を確認し、設定から更新を再試行してください。\nCheck your connection and write access, then retry in Settings.','warning');
+        const result=await dialog.showMessageBox(settings.window||deluxe?.window||win,{
+          type:'warning',title:'AI Usage v'+appVersion,message:'更新を見送りました / Update skipped',
+          detail:'現在の版を引き続き使えます。通信、保存先の書き込み権限、PCの実行制限を確認してください。配布元に手動更新の手順があります。\nCheck your connection, write access and PC policies. See GitHub for manual update instructions.',
+          buttons:['閉じる / Close','GitHubで手順を見る / Instructions'],cancelId:0,defaultId:0
+        });
+        if(result.response===1)void shell.openExternal(repository);
       }
     }
   }finally{
@@ -920,7 +923,15 @@ async function verifyOnce(){
       &&museMatches(ui)&&!state.muse.error&&!state.muse.refreshing
       &&!ui.refreshDisabled&&!state.grok.refreshing&&!state.grok.error&&!state.error&&!state.antigravity.error;
     const liveState=structuredClone(state);
-    const fixture=async value=>{win.webContents.send('usage:state',recoveryView(value,null));await pause();return inspect();};
+    const fixture=async value=>{
+      // A late live refresh must not overwrite the simulated state during inspection.
+      fixtureActive=true;
+      try{
+        win.webContents.send('usage:state',recoveryView(value,null));
+        await pause();
+        return await inspect();
+      }finally{fixtureActive=false;}
+    };
     const now=Date.now(),sec=Math.floor(now/1000);
     const sampleCodex=normalizeUsage({rateLimits:{
       planType:'pro',

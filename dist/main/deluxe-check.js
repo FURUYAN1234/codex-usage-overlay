@@ -608,7 +608,11 @@ export async function verify(normal,deluxe,read,alarms,settings,loginTest){
        await waitLink(w,where)
        const file=path.join(root,where,'AI Usage.lnk')
        const link=shell.readShortcutLink(file)
-       assert.equal(link.target,process.execPath);assert(!link.args)
+       // The portable launcher unpacks Electron into a temporary directory.
+       const launcher=process.env.PORTABLE_EXECUTABLE_FILE
+       assert.equal(link.target,launcher||process.execPath);assert(!link.args)
+       if(launcher)assert.notEqual(link.target,process.execPath)
+       assert.equal(link.cwd,path.dirname(link.target))
        log('created',where,link.target)
        await js(w,'document.documentElement.dataset.theme="dark"')
        if(where==='startup')await snap('dark')
