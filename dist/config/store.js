@@ -98,6 +98,8 @@ const defaults = {
     autostart: false
 };
 
+export const existingProfile=existsSync(path.join(app.getPath('userData'),'codex-usage-overlay.json'));
+
 export const configStore = new Store({
     name: 'codex-usage-overlay',
     ...(process.env.CODEX_USAGE_USER_DATA_DIR ? { cwd: process.env.CODEX_USAGE_USER_DATA_DIR } : {}),

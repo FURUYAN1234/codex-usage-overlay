@@ -12,7 +12,7 @@ import {access,writeFile,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import chokidar from 'chokidar';
-import {standalone,previewProfile,getConfig,normalizeCollapsed,normalizeProviderOrder,PROVIDER_IDS,updateConfig} from '../config/store.js';
+import {standalone,previewProfile,existingProfile,getConfig,normalizeCollapsed,normalizeProviderOrder,PROVIDER_IDS,updateConfig} from '../config/store.js';
 import {normalizeUsage,readAccountUsage,USAGE_APP_TITLE,UsageReadError,usageErrorMessage} from '../monitor/account-usage.js';
 import {
   antigravityErrorMessage,
@@ -53,7 +53,7 @@ const deluxeTest=Boolean(process.env.CODEX_USAGE_DELUXE_QA && (process.env.CODEX
 const settings=createSettingsWindow();
 const startDeluxe=process.argv.includes('--deluxe')||previewProfile||
   (app.isPackaged&&!deluxeTest&&!process.env.CODEX_USAGE_VERIFY_DIR&&
-   (getConfig().ui.lastMode==='deluxe'||(!getConfig().ui.lastMode&&!getConfig().ui.miniMode)));
+   (getConfig().ui.lastMode==='deluxe'||(!getConfig().ui.lastMode&&!getConfig().ui.miniMode&&(!existingProfile||standalone))));
 let grokRetryTimer,grokLoginRevision=0;
 let expiryTimer,lastClaudeKind;
 let win,tray,codexTimer,agTimer,museTimer,grokTimer,claudeWatcher,claudeWatchDebounce,claudeUpdateController;
@@ -675,6 +675,7 @@ async function checkAppUpdate(manual=false){
     if(manual)void shell.openExternal(releases);
     return;
   }
+  if(!manual&&updateBlocked()){scheduleUpdateCheck(60000);return;}
   updating=true;
   let phase='checking',committed=false;
   const busy=value=>{state.ui.updateActivity=value;publish();};
@@ -718,6 +719,11 @@ async function checkAppUpdate(manual=false){
   }catch{
     lifecycle('update-failed',phase);
     if(!quitting&&(manual||phase==='installing')){
+      if(phase==='installing'&&state.ui.autoInstall){
+        updateConfig({autoInstallUpdates:false,updatePreferenceSet:true});
+        state.ui.autoInstall=false;
+        rebuildTray();
+      }
       if(phase==='checking'){
         await updateNotice('更新を確認できません / Check failed','現在の版をそのまま使えます。しばらくしてから再度お試しください。','warning');
       }else{
@@ -1222,7 +1228,8 @@ void handoff.acquire(retryLegacy).then(acquired=>{
     ipcMain.handle('usage:shortcut',(e,location,action)=>{
       const page=e.sender===win?.webContents?0:e.sender===deluxe?.window?.webContents?1:settings.allowed(e)?2:-1;
       if(page<0||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==pages[page]||
-         !['status','create','remove','switch'].includes(action))return 'invalid';
+         !['status','create','remove','switch','edition'].includes(action))return 'invalid';
+      if(action==='edition')return app.isPackaged?(standalone?'single':'folder'):'unsupported';
       return shortcuts(location,action);
     });
     const alarms=createAlarms(win,deluxe,deluxeTest,settings);
@@ -1296,7 +1303,7 @@ void handoff.acquire(retryLegacy).then(acquired=>{
       void refreshAll();
       void checkAntigravityAuthAndRefresh({forceWhenError:false});
     });
-    if(!deluxeTest&&!previewProfile)globalShortcut.register('CommandOrControl+Shift+U',toggleWindowVisibility);
+    if(!deluxeTest&&!previewProfile&&!process.env.CODEX_USAGE_VERIFY_DIR)globalShortcut.register('CommandOrControl+Shift+U',toggleWindowVisibility);
 
     // Refresh expiration UI without starting a CLI or making a request.
     expiryTimer=setInterval(()=>{if(!verifying&&!quitting&&recoveryKind(state,'claude')!==lastClaudeKind)publish();},30000);

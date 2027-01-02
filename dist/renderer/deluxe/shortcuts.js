@@ -18,6 +18,13 @@ export function openShortcuts(api){
   error:[t('操作できませんでした','Action failed'),'status',t('再確認','Retry')]
  }
  states.legacy=states.previous
+ states.other=[t('別のAI Usageに設定済み','Points to another AI Usage build'),'switch',t('この版に切替','Switch here')]
+ const edition=document.createElement('p')
+ api.shortcut('startup','edition').then(kind=>{
+   if(!dlg.isConnected||!['single','folder'].includes(kind))return
+   edition.textContent=kind==='single'?t('登録先　単体EXE版（保存したEXE）','Target · Standalone EXE'):t('登録先　フォルダー版（Codex Usage.exe）','Target · Folder build (Codex Usage.exe)')
+ }).catch(()=>{})
+ dlg.append(edition)
  for(const where of ['desktop','startup']){
   const row=document.createElement('div')
   const label=where==='desktop'?t('デスクトップ','Desktop'):t('スタートアップ','Startup')

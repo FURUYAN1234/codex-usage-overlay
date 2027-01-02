@@ -12,6 +12,7 @@ MANIFEST = "SHA256SUMS.json"
 PLATFORM = "windows-x64"
 REQUIRED = {
     "Codex Usage.exe", "resources/app.asar", "README.md",
+    "docs/assets/button-app.png", "docs/assets/button-folder.png",
     "FURU-LICENSE.txt", "LICENSE.electron.txt", "LICENSES.chromium.html",
     "docs/AI_Usage_Manual_JA.pdf", "docs/AI_Usage_Manual_JA_EN.pdf",
     "docs/THIRD-PARTY-NOTICES.txt", "docs/deluxe.md",

@@ -269,3 +269,7 @@ Stratum inspired the idea of reviewing changes over time. AI Usage uses its own 
 迷ったら単体EXEをダブルクリックします。ファイル一式を管理する方はフォルダー版ZIPを「すべて展開」して Codex Usage.exe を開きます。機能は共通です。
 
 Double-click the standalone EXE, or extract the folder ZIP and open Codex Usage.exe. Both have the same features.
+
+単体EXEの起動時に警告が何度も出る場合は、一時展開しないフォルダー版も選べます。どちらも未署名です。配布元とSHA-256を確認し、警告の内容が分からない場合は実行しないでください。
+
+For repeated alerts, consider the folder build, which avoids extraction on every launch. Both builds are unsigned. Check the source and SHA-256 and stop if a warning is unclear.

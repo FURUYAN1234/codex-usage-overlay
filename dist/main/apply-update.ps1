@@ -24,11 +24,35 @@ $previous = [IO.Path]::Combine($work,'previous')
 $archive = [IO.Path]::Combine($work,'update.zip')
 $deadlineStep = 250
 
+# Cloud placeholders are not path redirects. Deny unknown tags and name surrogates.
+function Assert-CloudTag([string]$Path) {
+    if (-not ('UsageUpdateFile' -as [type])) {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+public static class UsageUpdateFile {
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sec, uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int kind, [Out] uint[] tags, uint bytes);
+    public static bool IsCloud(string path) {
+        using (var f=CreateFile(path,0,7,IntPtr.Zero,3,0x02200000,IntPtr.Zero)) {
+            var data=new uint[2];
+            return !f.IsInvalid && GetFileInformationByHandleEx(f,9,data,8) && (data[1]&0xffff0fffU)==0x9000001aU;
+        }
+    }
+}
+"@
+    }
+    if (![UsageUpdateFile]::IsCloud($Path)) { throw 'linked-path' }
+}
+
 function Assert-PlainPath([string]$Path) {
     # Check the entire chain, including the installation's parent.
     while ($Path) {
         if ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) {
-            throw 'linked-path'
+            Assert-CloudTag $Path
         }
         $Path = [IO.Path]::GetDirectoryName($Path)
     }
@@ -119,7 +143,7 @@ function Assert-Tree([string]$Root,[string]$Version,[string]$PinnedHash,[switch]
         $dir = $pending.Pop()
         Assert-PlainPath $dir
         foreach ($item in ([IO.DirectoryInfo]::new($dir)).GetFileSystemInfos()) {
-            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'linked-path' }
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { Assert-CloudTag $item.FullName }
             $name = $item.FullName.Substring($Root.Length+1).Replace('\','/')
             if ($item.Attributes -band [IO.FileAttributes]::Directory) {
                 if (!$index.Dirs.Contains($name)) { throw 'extra-directory' }
@@ -342,8 +366,18 @@ function Install-Launcher {
         [void](Assert-Launcher $exe $CurrentVersion $original)
         [void](Assert-Launcher $download $NextVersion $ExpectedHash)
         if (Test-Path -LiteralPath $backup) { throw 'stale' }
-        [IO.File]::Replace($download,$exe,$backup)
-        $replaced = $true
+        $watch.Restart()
+        while (!$replaced) {
+            try {
+                [IO.File]::Replace($download,$exe,$backup)
+                $replaced = $true
+            } catch {
+                if ($watch.Elapsed.TotalSeconds -ge 15 -or [IO.File]::Exists($backup)) { throw }
+                Start-Sleep -Milliseconds 300
+                [void](Assert-Launcher $exe $CurrentVersion $original)
+                [void](Assert-Launcher $download $NextVersion $ExpectedHash)
+            }
+        }
         [void](Assert-Launcher $exe $NextVersion $ExpectedHash)
         $launched = Start-Usage ('--ai-usage-updated=' + $workName)
         $watch.Restart()
@@ -354,9 +388,11 @@ function Install-Launcher {
                 if ($notice.version -cne $NextVersion -or !(Test-DirectChild $notice.pid $launched.Id) -or
                     $launched.WaitForExit(1500)) { throw 'startup' }
                 $restart = $false
+                try {
+                    [void](Assert-Launcher $backup $CurrentVersion $original)
+                    [IO.File]::Delete($backup)
+                } catch { }
                 Write-Marker 'success' 'success'
-                [void](Assert-Launcher $backup $CurrentVersion $original)
-                [IO.File]::Delete($backup)
                 return
             }
             Start-Sleep -Milliseconds 250
@@ -376,10 +412,15 @@ function Install-Launcher {
                 }
                 if (!$launched.WaitForExit(15000)) { throw 'busy' }
             }
-            if ($replaced) {
+            # ReplaceFile may move the old file before reporting failure.
+            if ([IO.File]::Exists($backup)) {
                 [void](Assert-Launcher $backup $CurrentVersion $original)
-                [void](Assert-Launcher $exe $NextVersion $ExpectedHash)
-                [IO.File]::Replace($backup,$exe,$download)
+                if (![IO.File]::Exists($exe)) {
+                    [IO.File]::Move($backup,$exe)
+                } elseif ((Get-FileDigest $exe) -ceq $ExpectedHash) {
+                    [void](Assert-Launcher $exe $NextVersion $ExpectedHash)
+                    [IO.File]::Replace($backup,$exe,[IO.Path]::Combine($work,'rejected.exe'))
+                }
             }
             [void](Assert-Launcher $exe $CurrentVersion $original)
             [void](Start-Usage '--ai-usage-rollback')

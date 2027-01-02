@@ -37,6 +37,7 @@ export function shortcutManager({shell,exe,folders,legacy,previous}){
    }
    if(same(link.target,exe))return {state:'present',file}
    if(link.description===marker&&same(link.target,previous))return {state:'previous',file}
+   if(win32.isAbsolute(link.target||'')&&/\.exe$/i.test(link.target))return {state:'other',file}
    return {state:'conflict'}
   }
   return {state:'absent',file:join(dir,filenames[0])}
@@ -52,7 +53,7 @@ export function shortcutManager({shell,exe,folders,legacy,previous}){
     if(!shell.writeShortcutLink(source,'create',options))throw Error('create')
     copyFileSync(source,file,constants.COPYFILE_EXCL)
    }finally{rmSync(temp,{recursive:true,force:true})}
-  }else if((action==='switch'&&state==='legacy')||state==='previous'&&['refresh','switch'].includes(action)){
+  }else if((action==='switch'&&['legacy','other'].includes(state))||state==='previous'&&['refresh','switch'].includes(action)){
    if(!shell.writeShortcutLink(file,'update',options))throw Error('replace')
   }else if(action==='refresh')return state
   else if(action!=='status')throw Error('changed')

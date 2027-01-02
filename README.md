@@ -23,6 +23,10 @@ Check limits and reset times for five AI tools on Windows. Keep Mini beside your
   <a href="https://www.youtube.com/watch?v=b4WOrNfLcUM"><img src="docs/assets/button-youtube.png" alt="全機能をYouTubeで見る / Watch the full guide on YouTube" width="202"></a>
 </p>
 
+**起動のたびに警告が出る場合**　単体EXEは実行のたびに一時展開します。警告が繰り返される場合は、展開先を固定できるフォルダー版も選択肢です。両方とも未署名なので、警告がなくなる保証はありません。配布元と下のハッシュ値を確認し、不明な警告が出たら実行を中止してください。Windowsの保護機能を切る必要はありません。
+
+**Repeated warnings?** The folder build avoids extracting the app at every launch. Either unsigned build can still trigger a warning. Check the source and hash. Stop if unsure and leave Windows protection enabled.
+
 **Windows x64 · v1.8.9**　どちらも未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.9/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
 
 Both builds are unsigned. Check the source and SHA-256 before running it. The eight-page PDF covers both languages.
@@ -255,7 +259,7 @@ Codex can make three attempts within one read. A temporary connection failure ca
 
 ### Windowsサインイン時の起動 / Start at sign-in
 
-Windows配布版では「設定」→「ショートカット」から、デスクトップとスタートアップを個別に「作成」「この版に切替」「削除」できます。変更はすぐに反映されます。管理対象の直前版へのリンクは新版の起動時に更新を試みます。旧名のリンクは「この版に切替」を選びます。同名の保護されたリンクや重複があれば、Windowsでリンク先を確認してください。
+ファイルの置き場所を決めてから、使いたい方の版を開いて操作します。別の版が起動中なら、先に通知領域から「終了」してください。Windows配布版では「設定」→「ショートカット」から、デスクトップとスタートアップを個別に「作成」「この版に切替」「削除」できます。変更はすぐに反映されます。管理対象の直前版へのリンクは新版の起動時に更新を試みます。旧名のリンクは「この版に切替」を選びます。同名の保護されたリンクや重複があれば、Windowsでリンク先を確認してください。
 
 In the Windows build, open Settings → Shortcuts to create, switch or remove Desktop and Startup links independently. Changes apply immediately. A newer version tries to refresh managed links pointing to the previous build. Use Switch here for a recognized legacy link. Inspect protected or duplicate shortcuts in Windows.
 

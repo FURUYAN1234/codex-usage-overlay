@@ -1586,3 +1586,21 @@ test('both overlay buttons use the same council channel and the existing Council
   assert.equal(code('main/deluxe-window.js').split('setupCouncil(').length,2);
 });
 
+
+test('switch a managed Startup shortcut between Windows formats, keep unrelated links untouched',async()=>{
+ const dir=await mkdtemp(path.join(tmpdir(),'ai-startup-'));
+ const shell={readShortcutLink:f=>JSON.parse(readFileSync(f)),writeShortcutLink:(f,_,o)=>{writeFileSync(f,JSON.stringify(o));return true}};
+ const local=exe=>shortcutManager({shell,exe:path.join(dir,exe),folders:{startup:()=>dir}});
+ const folder=local('Codex Usage.exe'),single=local('AI Usage.exe');
+ try{
+  assert.equal(await folder('startup','create'),'present');
+  assert.equal(await single('startup','status'),'other');
+  assert.equal(await single('startup','refresh'),'other');
+  assert.equal(await single('startup','switch'),'present');
+  assert.equal(await folder('startup','status'),'other');
+  assert.equal(await single('startup','remove'),'absent');
+  assert.equal(await single('startup','create'),'present');
+  assert.equal(await folder('startup','switch'),'present');
+  assert.equal(await folder('startup','remove'),'absent');
+ }finally{await rm(dir,{recursive:true,force:true})}
+});
