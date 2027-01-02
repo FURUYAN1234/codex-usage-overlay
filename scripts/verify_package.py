@@ -53,7 +53,7 @@ def build():
     files.update({f"docs/{name}": path for name, path in tree(ROOT / "docs").items()
                   if name in {"AI_Usage_Manual_JA.pdf", "technical-guide.md", "ai-council.png", "assets/button-youtube.png",
                               "assets/app-screen.png", "assets/availability-screen.png",
-                              "assets/button-app.png", "assets/button-manual.png",
+                              "assets/button-app.png", "assets/button-folder.png", "assets/button-manual.png",
                               "assets/button-note.png", "assets/deluxe-screen.png",
                               "assets/guide-architecture.png", "assets/mini-screen.png",
                               "assets/mode-guide.png", "assets/timeline-screen.png",

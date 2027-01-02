@@ -51,7 +51,9 @@ if(process.env.CODEX_USAGE_USER_DATA_DIR){
 let deluxe;
 const deluxeTest=Boolean(process.env.CODEX_USAGE_DELUXE_QA && (process.env.CODEX_USAGE_USER_DATA_DIR||previewProfile));
 const settings=createSettingsWindow();
-const startDeluxe=process.argv.includes('--deluxe')||previewProfile||standalone;
+const startDeluxe=process.argv.includes('--deluxe')||previewProfile||
+  (app.isPackaged&&!deluxeTest&&!process.env.CODEX_USAGE_VERIFY_DIR&&
+   (getConfig().ui.lastMode==='deluxe'||(!getConfig().ui.lastMode&&!getConfig().ui.miniMode)));
 let grokRetryTimer,grokLoginRevision=0;
 let expiryTimer,lastClaudeKind;
 let win,tray,codexTimer,agTimer,museTimer,grokTimer,claudeWatcher,claudeWatchDebounce,claudeUpdateController;
@@ -234,7 +236,7 @@ function toggleMiniMode(){
   const nextMini=!state.ui.miniMode;
   state={...state,ui:{...state.ui,miniMode:nextMini}};
   const config=getConfig();
-  updateConfig({ui:{...config.ui,miniMode:nextMini}});
+  updateConfig({ui:{...config.ui,miniMode:nextMini,lastMode:nextMini?'mini':'normal'}});
   applyWindowMode(win,nextMini,lastFullHeight,visibleProviderCount());
   publish();
   rebuildTray();
@@ -642,18 +644,24 @@ async function openManualPdf(){
 }
 
 const appVersion=app.getVersion();
-const installDir=path.dirname(process.execPath);
+const installDir=standalone?process.env.PORTABLE_EXECUTABLE_FILE:path.dirname(process.execPath);
 const updateMarker=process.argv.find(a=>a.startsWith('--ai-usage-updated='))?.split('=')[1];
 const rollback=process.argv.includes('--ai-usage-rollback');
-const portable=app.isPackaged&&process.platform==='win32'&&process.arch==='x64'&&
-  path.basename(process.execPath)==='Codex Usage.exe'&&existsSync(path.join(installDir,'SHA256SUMS.json'));
-let updating=false;
+const portable=app.isPackaged&&!previewProfile&&process.platform==='win32'&&process.arch==='x64'&&
+  (standalone?path.isAbsolute(installDir)&&path.extname(installDir).toLowerCase()==='.exe':
+   path.basename(process.execPath)==='Codex Usage.exe'&&existsSync(path.join(installDir,'SHA256SUMS.json')));
+let updating=false,postponedVersion='',postponedUntil=0,recheckTimer;
+function scheduleUpdateCheck(ms){
+  clearTimeout(recheckTimer);
+  recheckTimer=setTimeout(()=>void checkAppUpdate(),ms);
+  recheckTimer.unref();
+}
 function updateBlocked(){
   return quitting||deluxe?.councilOpen()||Boolean(activeRecovery)||state.muse.recovering||state.ui.claudeUpdate?.active||Object.values(state.ui.login||{}).some(entry=>entry?.active);
 }
 function setAppAuto(enable){
   if(updating||!portable)return;
-  updateConfig({autoInstallUpdates:enable});
+  updateConfig({autoInstallUpdates:enable,updatePreferenceSet:true});
   state.ui.autoInstall=enable;
   publish();
   rebuildTray();
@@ -672,13 +680,15 @@ async function checkAppUpdate(manual=false){
   const busy=value=>{state.ui.updateActivity=value;publish();};
   busy(phase);
   try{
-    const asset=await findUpdate(appVersion);
+    const asset=await findUpdate(appVersion,standalone);
     if(quitting)return;
     if(!asset){
       if(manual)await updateNotice('最新版です / Up to date','AI Usage v'+appVersion);
       return;
     }
+    if(!manual&&asset.version===postponedVersion&&Date.now()<postponedUntil)return;
     if(updateBlocked()){
+      if(!manual)scheduleUpdateCheck(60000);
       if(manual)await updateNotice('処理中です / Busy','合議画面を閉じ、認証や更新が終わったら、もう一度お試しください。');
       return;
     }
@@ -689,12 +699,16 @@ async function checkAppUpdate(manual=false){
         buttons:['更新して再起動 / Update','後で / Later'],cancelId:1,defaultId:0,
         checkboxLabel:'次回から自動適用 / Install future updates automatically',checkboxChecked:state.ui.autoInstall
       });
-      if(choice.response!==0||quitting)return;
-      updateConfig({autoInstallUpdates:choice.checkboxChecked});
+      if(choice.response!==0||quitting){
+        postponedVersion=asset.version;
+        postponedUntil=Date.now()+24*60*60*1000;
+        return;
+      }
+      updateConfig({autoInstallUpdates:choice.checkboxChecked,updatePreferenceSet:true});
       state.ui.autoInstall=choice.checkboxChecked;
       rebuildTray();
     }
-    if(updateBlocked())return;
+    if(updateBlocked()){scheduleUpdateCheck(60000);return;}
     phase='installing';
     busy(phase);
     await prepareUpdate({install:installDir,current:appVersion,asset,canCommit:()=>!updateBlocked()});
@@ -707,10 +721,8 @@ async function checkAppUpdate(manual=false){
       if(phase==='checking'){
         await updateNotice('更新を確認できません / Check failed','現在の版をそのまま使えます。しばらくしてから再度お試しください。','warning');
       }else{
-        const result=await dialog.showMessageBox(settings.window||deluxe?.window||win,{type:'warning',title:'AI Usage',message:'更新を見送りました / Update skipped',
-          detail:'現在の版をそのまま使えます。接続、書き込み権限、ZIPを展開したフォルダーに追加や変更がないかを確認してください。',
-          buttons:['閉じる / Close','配布ページ / Releases'],cancelId:0});
-        if(result.response===1)void shell.openExternal(releases);
+        await updateNotice('更新を見送りました / Update skipped',
+          '現在の版を引き続き使えます。通信と保存先の書き込み権限を確認し、設定から更新を再試行してください。\nCheck your connection and write access, then retry in Settings.','warning');
       }
     }
   }finally{
@@ -719,13 +731,14 @@ async function checkAppUpdate(manual=false){
 }
 function startAppUpdates(){
   if(process.env.CODEX_USAGE_VERIFY_DIR||!portable)return;
+  setInterval(()=>void checkAppUpdate(),6*60*60*1000).unref();
   if(rollback){
     setAppAuto(false);
     void updateNotice('旧版に戻しました / Restored previous version','新版の起動を確認できなかったため、自動適用をオフにしました。','warning');
   }else if(updateMarker){
     void acknowledgeUpdate(installDir,appVersion,updateMarker).catch(()=>lifecycle('update-ack-failed'));
   }else{
-    setTimeout(()=>void checkAppUpdate(),3500).unref();
+    scheduleUpdateCheck(3500);
   }
 }
 
@@ -1157,17 +1170,18 @@ void handoff.acquire(retryLegacy).then(acquired=>{
       if(blocked&&!quitting)void updateNotice('新版への切り替えを保留しました / Update deferred','合議画面を閉じ、認証や更新が終わってから新版を開いてください。\nClose the council and finish any sign-in or update, then reopen the new version.');
       return;
     }
-    if(standalone||previewProfile||args.includes('--deluxe'))deluxe?.open(previewProfile&&args.includes('--council'));
+    if(previewProfile||args.includes('--deluxe')||deluxe?.window)deluxe?.open(previewProfile&&args.includes('--council'));
     else showAndFocusWindow();
   });
   app.whenReady().then(()=>{
+    if(startDeluxe&&!deluxeTest)updateConfig({ui:{lastMode:'deluxe'}});
     const config=getConfig();
     collapsedTouched=normalizeCollapsed(config.ui.collapsedTouched);
     state.ui={
       providerOrder:normalizeProviderOrder(config.ui.providerOrder),
       collapsed:normalizeCollapsed(config.ui.collapsed),
       miniMode:Boolean(config.ui.miniMode),
-      login:{},canAutoUpdate:portable,autoInstall:config.autoInstallUpdates===true
+      login:{},canAutoUpdate:portable,autoInstall:config.updatePreferenceSet===true&&config.autoInstallUpdates===true
     };
     win=createUsageWindow(config,startDeluxe||deluxeTest);
     deluxe=createDeluxe({normal:win,read:()=>state,refreshAll,move:moveProvider,testing:deluxeTest,
@@ -1175,6 +1189,7 @@ void handoff.acquire(retryLegacy).then(acquired=>{
       restore:mode=>{
         if(quitting||win.isDestroyed()||mode==='hide')return;
         if((mode==='normal'&&state.ui.miniMode)||(mode==='mini'&&!state.ui.miniMode))toggleMiniMode();
+        updateConfig({ui:{lastMode:state.ui.miniMode?'mini':'normal'}});
         if(!deluxeTest)showAndFocusWindow();
       }});
     const pages=['usage.html','deluxe/index.html','settings.html'].map(name=>new URL('../renderer/'+name,import.meta.url).href);
@@ -1262,6 +1277,8 @@ void handoff.acquire(retryLegacy).then(acquired=>{
       return true;
     });
 
+    win.on('hide',()=>{if(!quitting&&deluxe?.window)updateConfig({ui:{lastMode:'deluxe'}})});
+    win.on('show',()=>{if(!quitting&&!deluxe?.window)updateConfig({ui:{lastMode:state.ui.miniMode?'mini':'normal'}})});
     win.on('maximize',()=>{state={...state,maximized:true};publish();});
     win.on('unmaximize',()=>{state={...state,maximized:false};publish();});
     win.on('focus',handleWindowReturn);
@@ -1279,7 +1296,7 @@ void handoff.acquire(retryLegacy).then(acquired=>{
       void refreshAll();
       void checkAntigravityAuthAndRefresh({forceWhenError:false});
     });
-    if(!deluxeTest&&!previewProfile&&!standalone)globalShortcut.register('CommandOrControl+Shift+U',toggleWindowVisibility);
+    if(!deluxeTest&&!previewProfile)globalShortcut.register('CommandOrControl+Shift+U',toggleWindowVisibility);
 
     // Refresh expiration UI without starting a CLI or making a request.
     expiryTimer=setInterval(()=>{if(!verifying&&!quitting&&recoveryKind(state,'claude')!==lastClaudeKind)publish();},30000);

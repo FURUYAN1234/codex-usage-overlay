@@ -6,6 +6,12 @@
 
 Mini and Standard use the same Council window as Deluxe. Pressing the button again brings the existing window forward, preserving a draft or an active discussion. Opening the window does not send the question.
 
+### 更新と復元 / Updates and recovery
+
+どちらの形式でも、正式版のファイル名、配布元、サイズ、SHA-256を照合します。単体EXEでは一時展開されたプロセスと元の起動ファイルを区別し、両方の終了を待って元のパスのEXEを差し替えます。フォルダー版では展開したファイルの一覧とハッシュも確認します。起動した版とプロセスを確認できない場合は旧版の復元を試みます。
+
+Both editions validate the release asset name, origin, size and SHA-256. The standalone update waits for the extracted process and its launcher to exit before replacing the original EXE. Folder updates also check the unpacked inventory. The helper attempts rollback if startup verification fails.
+
 ## 1.8.8 · 標準モードの配色 / Standard mode colors
 
 ダーク表示では標準モードの利用枠、取得状況、折りたたみ時の残量に暗い背景を指定します。検証時は通常、エラー、折りたたみの各状態で、ライトとダークの両方について描画後の文字色と背景色を取得し、コントラスト比が4.5対1以上かを確認します。

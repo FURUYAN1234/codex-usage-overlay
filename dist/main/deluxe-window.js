@@ -14,23 +14,30 @@ const preload = fileURLToPath(new URL('deluxe-preload.cjs',import.meta.url));
 
 export function createDeluxe({normal,read,refreshAll,move,restore,openSettings,closeSettings,testing}) {
   const diag=diagnostics(testing);
+  let zone,calendarRequest;
+  let target, win, stop, busy=false, fallback={}, last=0;
   const openCouncil=setupCouncil(testing,name=>{
     const id=({Codex:'codex',Antigravity:'antigravity','Muse Code':'muse','Claude Code':'claude','Grok Build':'grok'})[name];
     const state=read(),v=usageView(id==='codex'?state:state[id]);
     return (fresh(v)&&!v.failed)||fresh(fallback[id]);
-  });
+  },()=>!(win&&!win.isDestroyed())&&Boolean(normal&&!normal.isDestroyed()&&normal.isVisible()&&!normal.isMinimized()&&normal.isAlwaysOnTop()));
+  const syncCouncilTop=()=>openCouncil.syncTop();
+  if(normal&&!normal.isDestroyed()){
+    for(const event of ['always-on-top-changed','show','hide','minimize','restore','closed']){
+      normal.on(event,syncCouncilTop);
+    }
+  }
   ipcMain.handle('deluxe:diagnostics',async(e,action,options)=>{
     if(!valid(e))return;
     try{return await diag.handle(action,options)}catch{return {ok:false}}
   });
-  let zone,calendarRequest;
-  let target, win, stop, busy=false, fallback={}, last=0;
   const valid=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame?.url===pathToFileURL(page).href;
   const send=(key,value)=>{
     diag.update(key,value);
     if(win&&!win.isDestroyed()&&!win.webContents.isCrashed())win.webContents.send('deluxe:data',key,value);
   };
   function publish(){
+    syncCouncilTop();
     if(!win)return;
     const state=read();
     const rows={};
@@ -78,6 +85,7 @@ export function createDeluxe({normal,read,refreshAll,move,restore,openSettings,c
   }
   function open(withCouncil=false){
     if(win){
+      syncCouncilTop();
       if(!testing){if(win.isMinimized())win.restore();win.show();win.focus()}
       if(withCouncil===true)openCouncil()
       return
@@ -91,6 +99,7 @@ export function createDeluxe({normal,read,refreshAll,move,restore,openSettings,c
       minWidth:420,minHeight:500,show:false,autoHideMenuBar:true,backgroundColor:'#060913',
       webPreferences:{preload,additionalArguments:testing?['--deluxe-qa']:[],contextIsolation:true,sandbox:true,nodeIntegration:false,backgroundThrottling:!testing}});
     win=w;
+    syncCouncilTop();
     diag.start();
     w.removeMenu();
     w.webContents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -107,11 +116,13 @@ export function createDeluxe({normal,read,refreshAll,move,restore,openSettings,c
     w.on('closed',()=>{
       diag.stop();stop.abort();calendarRequest?.abort();zone=undefined;win=null;busy=false;fallback={};last=0;
       restore(target);target=undefined;
+      syncCouncilTop();
     });
     w.webContents.once('did-finish-load',()=>{
       if(w!==win||w.isDestroyed())return;
       normal.hide();w.setFullScreen(true);
       if(!testing)w.show();
+      syncCouncilTop();
       if(withCouncil===true)openCouncil()
       setTimeout(scale,250);
       publish();

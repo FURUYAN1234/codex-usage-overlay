@@ -80,9 +80,9 @@ In the Windows build, go to Settings → Shortcuts. Create, switch or remove Des
 
 ### 新版への切り替え / Switch versions
 
-同じ設定を使う対応版では、新版を開くと旧版が終了し、新版が起動します。保留時は合議を閉じ、認証・復旧・更新を終えてから再度開きます。旧版の終了を求められたらトレイの「終了」→「再試行」。
+どちらも起動時と6時間ごとに新版を確認。「更新して再起動」で取得・検証・再起動します。「後で」を選んだら「設定」→「アプリの更新を確認」。合議中や認証中は保留します。
 
-With the same profile, opening a newer supported build closes the old one before starting. If deferred, close Council, finish sign-in, recovery or updates and reopen the new build. If prompted, quit the old app from the tray and retry.
+Both builds check at startup and every six hours. Choose Update to download, verify and restart, or Later to check again in Settings. Updates wait during Council and sign-in.
 
 ### 配色と言語 / Appearance and language
 
@@ -263,3 +263,9 @@ In Deluxe, open Settings → Diagnostics & MCP, enable diagnostic logging and ap
 [Stratum](https://github.com/foxn2000/stratum) を参考にしたのは、変化を時系列でたどる考え方です。AI Usage 自身がPCで取得した数値を使う独自実装です。Stratumのコードや素材は含みません。中央の「Strata」は別のローカルサービスです。
 
 Stratum inspired the idea of reviewing changes over time. AI Usage uses its own implementation and local measurements. No Stratum code or assets are included. The Strata indicator refers to a separate local service.
+
+## Windows版の選び方 / Choose a build
+
+迷ったら単体EXEをダブルクリックします。ファイル一式を管理する方はフォルダー版ZIPを「すべて展開」して Codex Usage.exe を開きます。機能は共通です。
+
+Double-click the standalone EXE, or extract the folder ZIP and open Codex Usage.exe. Both have the same features.

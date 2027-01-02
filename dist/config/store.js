@@ -6,8 +6,13 @@ import {existsSync} from 'node:fs';
 // A local preview must never claim the installed instance or edit its preferences.
 // The one-file Windows build runs in its own user profile across extractions.
 export const standalone=app.isPackaged && Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
-if(standalone && !process.env.CODEX_USAGE_USER_DATA_DIR){
-    app.setPath('userData',path.join(app.getPath('appData'),'AI Usage'));
+// Reuse the existing profile when changing distribution format. If both legacy
+// profiles already exist, never overwrite one with data from the other.
+if(app.isPackaged&&!process.env.CODEX_USAGE_USER_DATA_DIR){
+    const folder=app.getPath('userData');
+    const single=path.join(app.getPath('appData'),'AI Usage');
+    const configured=dir=>existsSync(path.join(dir,'codex-usage-overlay.json'));
+    if(configured(single)&&(!configured(folder)||standalone))app.setPath('userData',single);
 }
 export const previewProfile = process.argv.includes('--preview-profile') ||
     (app.isPackaged && existsSync(path.join(path.dirname(process.execPath),'AI-Usage.preview')));
@@ -41,7 +46,7 @@ export function normalizeCollapsed(value) {
 }
 
 const defaults = {
-    autoInstallUpdates: true,
+    autoInstallUpdates: false,
     logPath: 'auto',
     pricingModel: {
         inputPerMillion: 1.25,

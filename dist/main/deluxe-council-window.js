@@ -18,9 +18,14 @@ function* archiveChunks(records){
  }
  yield '\n]\n'
 }
-export function setupCouncil(testing,quotaSeen){
+export function setupCouncil(testing,quotaSeen,shouldFloat=()=>false){
  const visible=!testing||process.argv.includes('--council-window-test')
  let win,job,roster,ready=false,closing=false
+ const syncTop=()=>{
+  if(!win||win.isDestroyed())return
+  const top=Boolean(shouldFloat?.())
+  if(win.isAlwaysOnTop()!==top)win.setAlwaysOnTop(top)
+ }
  const valid=e=>win&&!win.isDestroyed()&&e.sender===win.webContents&&e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===pathToFileURL(page).href
  ipcMain.handle('council:voices',e=>valid(e)?localVoices():[])
  ipcMain.handle('council:speech',async(e,voice,text)=>{
@@ -93,30 +98,37 @@ export function setupCouncil(testing,quotaSeen){
  const open=()=>{
   if(closing)return
   if(win&&!win.isDestroyed()){
+   syncTop()
    if(visible&&ready){
     if(win.isMinimized())win.restore()
+    syncTop()
     win.show()
+    win.moveTop()
     win.focus()
    }
    return
   }
   win=null;ready=false
   const w=win=new BrowserWindow({width:1110,height:820,minWidth:540,minHeight:550,show:false,autoHideMenuBar:true,
+   alwaysOnTop:Boolean(shouldFloat?.()),
    backgroundColor:'#091321',webPreferences:{preload,contextIsolation:true,sandbox:true,nodeIntegration:false,backgroundThrottling:false}})
   w.removeMenu()
   w.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   w.webContents.on('will-navigate',e=>e.preventDefault())
   w.webContents.on('did-start-navigation',()=>{job?.abort();roster=null})
   w.webContents.on('render-process-gone',()=>{if(!w.isDestroyed())w.close()})
+  w.on('restore',syncTop)
   w.once('closed',()=>{if(win!==w)return;job?.abort();win=null;ready=false;roster=null})
   w.once('ready-to-show',()=>{
    if(win!==w||w.isDestroyed())return
    ready=true
-   if(visible&&!closing){w.show();w.focus()}
+   syncTop()
+   if(visible&&!closing){w.show();w.moveTop();w.focus()}
   })
   w.loadFile(page).catch(()=>{if(!w.isDestroyed())w.close()})
  }
  open.isOpen=()=>!!win&&!win.isDestroyed()
  open.close=close
+ open.syncTop=syncTop
  return open
 }

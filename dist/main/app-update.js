@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {createWriteStream} from 'node:fs';
+import {createWriteStream,writeFileSync} from 'node:fs';
 import {readFile,writeFile,mkdtemp,unlink,rmdir,lstat,access} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {get} from 'node:https';
@@ -14,21 +14,21 @@ const latest='https://api.github.com/repos/'+repo+'/releases/latest';
 const maxSize=400*1024*1024;
 const versionPattern=/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 
-export function selectRelease(data,current){
+export function selectRelease(data,current,single=false){
   const version=data?.tag_name?.slice(1);
   if(!versionPattern.test(current)||!versionPattern.test(version)||data.tag_name!=='v'+version||
      data.draft!==false||data.prerelease!==false)throw Error('release');
   const installed=current.split('.').map(Number);
   const delta=version.split('.').map((v,i)=>Number(v)-installed[i]).find(x=>x!==0);
   if(!(delta>0))return null;
-  const name='CodexUsage-v'+version+'-windows-x64.zip';
+  const name=single?'AI-Usage-'+version+'-windows-x64.exe':'CodexUsage-v'+version+'-windows-x64.zip';
   const url='https://github.com/'+repo+'/releases/download/v'+version+'/'+name;
   const matches=data.assets.filter(item=>item.name===name);
   const asset=matches[0];
   if(matches.length!==1||asset.state!=='uploaded'||asset.browser_download_url!==url||
     !Number.isSafeInteger(asset.size)||asset.size<=0||asset.size>maxSize||
     !/^sha256:[a-f0-9]{64}$/.test(asset.digest))throw Error('asset');
-  return {version,url,size:asset.size,sha256:asset.digest.slice(7)};
+  return {version,url,size:asset.size,sha256:asset.digest.slice(7),single};
 }
 
 function response(url,signal){
@@ -39,7 +39,7 @@ function response(url,signal){
   });
 }
 
-export async function findUpdate(current){
+export async function findUpdate(current,single=false){
   const res=await response(latest,AbortSignal.timeout(18000));
   if(res.statusCode!==200){res.destroy();throw Error('unavailable');}
   const chunks=[];
@@ -48,7 +48,7 @@ export async function findUpdate(current){
     if((bytes+=chunk.length)>1024*1024)throw Error('oversize');
     chunks.push(chunk);
   }
-  return selectRelease(JSON.parse(Buffer.concat(chunks).toString('utf8')),current);
+  return selectRelease(JSON.parse(Buffer.concat(chunks).toString('utf8')),current,single);
 }
 
 export function assetRedirect(location){
@@ -90,7 +90,7 @@ async function cleanup(dir){
   const info=await lstat(dir).catch(()=>null);
   if(!info?.isDirectory()||info.isSymbolicLink())return;
   // Never recursively remove an old installation or an unrecognized file.
-  for(const item of ['update.zip','apply-update.ps1','hidden-update.js','ready','commit','failed','started.json','success']){
+  for(const item of ['update.zip','update.exe','apply-update.ps1','hidden-update.js','ready','commit','failed','started.json','success']){
     await unlink(marker(dir,item)).catch(()=>{});
   }
   await rmdir(dir).catch(()=>{});
@@ -110,12 +110,16 @@ export async function acknowledgeUpdate(install,version,flag){
 }
 
 export async function prepareUpdate({install,current,asset,canCommit}){
-  const manifest=JSON.parse(await readFile(path.join(install,'SHA256SUMS.json'),'utf8'));
-  if(manifest.version!==current||manifest.platform!=='windows-x64')throw Error('layout');
+  if(asset.single){
+    if(!path.isAbsolute(install)||path.extname(install).toLowerCase()!=='.exe'||!(await lstat(install)).isFile())throw Error('layout');
+  }else{
+    const manifest=JSON.parse(await readFile(path.join(install,'SHA256SUMS.json'),'utf8'));
+    if(manifest.version!==current||manifest.platform!=='windows-x64')throw Error('layout');
+  }
   const dir=await mkdtemp(path.join(path.dirname(install),'.ai-usage-'));
   let child,ended=false,abandoned=false;
   try{
-    await downloadUpdate(asset,marker(dir,'update.zip'));
+    await downloadUpdate(asset,marker(dir,asset.single?'update.exe':'update.zip'));
     if(!canCommit())throw Error('busy');
     const script=marker(dir,'apply-update.ps1');
     await writeFile(script,await readFile(new URL('./apply-update.ps1',import.meta.url)),{flag:'wx'});
@@ -123,7 +127,7 @@ export async function prepareUpdate({install,current,asset,canCommit}){
     await writeFile(host,await readFile(new URL('./hidden-update.js',import.meta.url)),{flag:'wx'});
     // A directly detached PowerShell can exit before executing a script on Windows.
     const executable=path.join(process.env.SystemRoot,'System32','wscript.exe');
-    child=spawn(executable,['//B','//Nologo',host,install,current,asset.version,asset.sha256,String(process.pid)],
+    child=spawn(executable,['//B','//Nologo',host,install,current,asset.version,asset.sha256,String(process.pid),String(asset.single?process.ppid:0)],
       {windowsHide:true,detached:true,shell:false,cwd:dir,stdio:'ignore'});
     child.once('error',()=>{ended=true;});
     child.once('exit',()=>{ended=true;if(abandoned)void cleanup(dir);});
@@ -133,7 +137,8 @@ export async function prepareUpdate({install,current,asset,canCommit}){
       if(await exists(marker(dir,'failed')))break;
       if(await exists(marker(dir,'ready'))){
         if(!canCommit()||ended)throw Error('busy');
-        await writeFile(marker(dir,'commit'),'commit',{flag:'wx'});
+        // Do not yield between the final busy check and the decision to quit.
+        writeFileSync(marker(dir,'commit'),'commit',{flag:'wx'});
         return;
       }
       await sleep(250);

@@ -1560,3 +1560,29 @@ test('downgrading cannot move managed links back and legacy lock can be retried'
 test('legacy and bilingual PDF download paths serve the same manual',()=>{
  assert(readFileSync('docs/AI_Usage_Manual_JA.pdf').equals(readFileSync('docs/AI_Usage_Manual_JA_EN.pdf')))
 })
+
+test('both Windows formats select only their own uploaded and hashed release asset',()=>{
+  const release=testRelease('1.8.9');
+  const zip=release.assets[0],name='AI-Usage-1.8.9-windows-x64.exe';
+  const single={...zip,name,browser_download_url:zip.browser_download_url.replace(zip.name,name)};
+  assert.throws(()=>selectRelease(release,'1.8.8',true));
+  release.assets.push(single);
+  assert.equal(selectRelease(release,'1.8.8',true).url,single.browser_download_url);
+  assert.equal(selectRelease(release,'1.8.8',false).url,zip.browser_download_url);
+  assert.equal(selectRelease(release,'1.8.9',true),null);
+  for(const change of [{digest:null},{state:'new'},{size:0},{browser_download_url:zip.browser_download_url}]){
+    assert.throws(()=>selectRelease({...release,assets:[zip,{...single,...change}]},'1.8.8',true));
+  }
+  assert.throws(()=>selectRelease({...release,assets:[single,single]},'1.8.8',true));
+});
+test('both overlay buttons use the same council channel and the existing Council window',()=>{
+  const code=file=>readFileSync(new URL('../dist/'+file,import.meta.url),'utf8');
+  for(const id of ['council','mini-council']){
+    assert.equal(code('renderer/usage.html').split('id="'+id+'"').length,2);
+    assert(code('renderer/usage-ui.js').includes("$('#"+id+"')?.addEventListener('click',()=>window.codexUsage.council())"));
+  }
+  assert(code('main/usage-preload.cjs').includes("'usage:council'"));
+  assert.match(code('main/usage-app.js'),/ipcMain.on\('usage:council'[^]*?event.sender.mainFrame[^]*?deluxe.openCouncil\(\)/);
+  assert.equal(code('main/deluxe-window.js').split('setupCouncil(').length,2);
+});
+

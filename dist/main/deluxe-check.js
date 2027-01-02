@@ -74,12 +74,17 @@ export async function verify(normal,deluxe,read,alarms,settings,loginTest){
        await until(()=>!deluxe.window);
      }
      normal.show();
+     await until(()=>normal.isVisible());
      const order=[...read().ui.providerOrder];
+     const activeCards=()=>{
+       const active=order.filter(p=>!read().ui.collapsed?.[p]);
+       return active.length?active:order;
+     };
      const question='初めて図書館を使う人に、本の探し方を一文で案内してください。';
      for(const mini of [false,true]){
        if(mini)await click(normal,'mini-toggle');
        await until(()=>read().ui.miniMode===mini);
-       const key=mini?'mini':'standard',id=mini?'mini-council':'council';
+       const key=mini?'mini':'standard',id=mini?'mini-council':'council',pinId=mini?'mini-pin':'pin';
        await pause(550);
        const [width,height]=normal.getContentSize();
        for(const [lang,theme] of [['en','light'],['ja','dark']]){
@@ -105,12 +110,99 @@ export async function verify(normal,deluxe,read,alarms,settings,loginTest){
            assert.equal(result.drag,'no-drag');
            assert(result.focused);
            assert.deepEqual(result.clipped,[]);
+           if(mini&&size===340){
+             await until(async()=>{
+               const expected=activeCards();
+               const rendered=await js(normal,"[...document.querySelectorAll('#mini-chips .mini-gauge')].map(e=>e.dataset.provider)");
+               return rendered.join()===expected.join();
+             });
+             let expected,cards;
+             for(let attempt=0;attempt<3;attempt++){
+               expected=activeCards();
+               cards=await js(normal,`(()=>{
+                 const chips=document.getElementById('mini-chips');
+                 if(!chips)return {missing:true};
+                 const items=[...chips.querySelectorAll('.mini-gauge')];
+                 const style=getComputedStyle(chips);
+                 const maxScroll=Math.max(0,chips.scrollWidth-chips.clientWidth);
+                 chips.scrollLeft=0;
+                 const seen=[],unreadable=[],positions=[];
+                 let moved=false;
+                 for(const card of items){
+                   const box=chips.getBoundingClientRect();
+                   const rightEdge=box.left+chips.clientWidth;
+                   const before=card.getBoundingClientRect();
+                   chips.scrollLeft=Math.max(0,Math.min(maxScroll,chips.scrollLeft+(before.left-box.left)));
+                   if(chips.scrollLeft>0)moved=true;
+                   const r=card.getBoundingClientRect();
+                   const visibleTop=Math.max(r.top,box.top,0);
+                   const visibleBottom=Math.min(r.bottom,box.top+chips.clientHeight,innerHeight);
+                   const midX=Math.max(box.left+1,Math.min(rightEdge-1,r.left+r.width/2));
+                   const midY=(visibleTop+visibleBottom)/2;
+                   const hit=visibleBottom>visibleTop?document.elementFromPoint(midX,midY):null;
+                   const name=card.querySelector('.mini-name')?.textContent.trim()||'';
+                   const ok=Boolean(
+                     name&&r.width>0&&r.height>0&&
+                     r.left>=box.left-2&&r.right<=rightEdge+2&&
+                     r.left>=-1&&r.right<=innerWidth+2&&
+                     visibleBottom-visibleTop>=Math.min(r.height,40)&&
+                     card.scrollWidth<=card.clientWidth+1&&
+                     hit&&card.contains(hit)
+                   );
+                   const provider=card.dataset.provider||'';
+                   seen.push(provider);
+                   positions.push({provider,scrollLeft:Math.round(chips.scrollLeft),left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width)});
+                   if(!ok)unreadable.push({provider,left:r.left,right:r.right,boxLeft:box.left,rightEdge,scrollWidth:card.scrollWidth,clientWidth:card.clientWidth,hit:hit?.className||hit?.tagName||null});
+                 }
+                 chips.scrollLeft=chips.scrollWidth;
+                 const endScroll=chips.scrollLeft;
+                 const endBox=chips.getBoundingClientRect();
+                 const endRight=endBox.left+chips.clientWidth;
+                 const lastRect=items.at(-1)?.getBoundingClientRect();
+                 const lastVisible=Boolean(lastRect&&lastRect.left>=endBox.left-2&&lastRect.right<=endRight+2);
+                 chips.scrollLeft=0;
+                 const resetScroll=chips.scrollLeft;
+                 const firstRect=items[0]?.getBoundingClientRect();
+                 const firstVisible=Boolean(firstRect&&firstRect.left>=endBox.left-2&&firstRect.right<=endRight+2);
+                 return {
+                   providers:items.map(c=>c.dataset.provider||''),
+                   drag:style.webkitAppRegion,
+                   overflowX:style.overflowX,
+                   clientWidth:chips.clientWidth,
+                   scrollWidth:chips.scrollWidth,
+                   maxScroll,
+                   moved,
+                   endScroll,
+                   resetScroll,
+                   firstVisible,
+                   lastVisible,
+                   seen,
+                   unreadable,
+                   positions
+                 };
+               })()`);
+               const current=activeCards();
+               if(cards.providers?.join()===current.join()){expected=current;break;}
+               await pause(150);
+             }
+             log(key,lang,'min-width-cards',cards);
+             assert(!cards.missing,'mini-chips missing');
+             assert.deepEqual(cards.providers,expected);
+             assert.deepEqual(cards.seen,expected);
+             assert.equal(cards.drag,'no-drag');
+             assert(['auto','scroll'].includes(cards.overflowX));
+             assert.deepEqual(cards.unreadable,[]);
+             if(expected.length>=4)assert(cards.maxScroll>0,'expected horizontal overflow at minimum width');
+             if(cards.maxScroll>0)assert(cards.moved&&cards.endScroll>=cards.maxScroll-2);
+             assert(cards.firstVisible&&cards.lastVisible&&cards.resetScroll===0);
+           }
          }
          await shot(normal,key+'-'+theme);
          const clip=await js(normal,"document.querySelector('"+(mini?'#mini-bar .commonBar':'#full-header')+"').getBoundingClientRect().bottom");
          const header=await normal.webContents.capturePage({x:0,y:0,width:normal.getContentSize()[0],height:Math.floor(clip)});
          fs.writeFileSync(path.join(dir,key+'-'+theme+'-bar.png'),header.toPNG());
        }
+       assert(normal.isVisible()&&normal.isAlwaysOnTop());
        await click(normal,id);await click(normal,id);
        await until(()=>windows().length===1);
        const [c]=windows();
@@ -118,42 +210,156 @@ export async function verify(normal,deluxe,read,alarms,settings,loginTest){
        await until(()=>c.isVisible());
        assert(!deluxe.window&&deluxe.councilOpen());
        assert.equal(read().ui.miniMode,mini);
+       assert.equal(c.isAlwaysOnTop(),true);
        await click(c,'clear');
        await js(c,`document.getElementById('question').value=${JSON.stringify(question)};document.getElementById('question').dispatchEvent(new Event('input'))`);
        assert(await js(c,"document.getElementById('start').disabled"));
        c.minimize();await until(()=>c.isMinimized());
        await click(normal,id);await until(()=>c.isVisible()&&!c.isMinimized());
        assert.deepEqual(windows().map(w=>w.id),[c.id]);
+       assert.equal(c.isAlwaysOnTop(),true);
        assert.equal(await js(c,"document.getElementById('question').value"),question);
+       await click(normal,pinId);
+       await until(()=>!normal.isAlwaysOnTop()&&!c.isAlwaysOnTop());
+       assert.equal(read().pinned,false);
+       c.minimize();await until(()=>c.isMinimized());
+       await click(normal,id);await until(()=>c.isVisible()&&!c.isMinimized());
+       assert.deepEqual(windows().map(w=>w.id),[c.id]);
+       assert.equal(c.isAlwaysOnTop(),false);
+       await click(normal,pinId);
+       await until(()=>normal.isAlwaysOnTop()&&c.isAlwaysOnTop());
+       assert.equal(read().pinned,true);
+       normal.hide();
+       await until(()=>!normal.isVisible()&&!c.isAlwaysOnTop());
+       normal.show();
+       await until(()=>normal.isVisible()&&c.isAlwaysOnTop());
+       if(!mini){
+         await click(normal,'minimize');
+         await until(()=>normal.isMinimized()&&!c.isAlwaysOnTop());
+         normal.restore();normal.show();
+         await until(()=>!normal.isMinimized()&&normal.isVisible()&&c.isAlwaysOnTop());
+       }
+       await click(normal,id);
+       await until(()=>c.isVisible()&&!c.isMinimized()&&c.isAlwaysOnTop());
+       assert.deepEqual(windows().map(w=>w.id),[c.id]);
+       log(key,'pin-sync',{pinned:normal.isAlwaysOnTop(),councilTop:c.isAlwaysOnTop()});
        await shot(c,key+'-council');
-       if(mini&&process.argv.includes('--test-local-ollama')){
-         const names=await js(c,`(()=>{
+       if(mini&&process.argv.includes('--test-local-council')){
+         const lmTarget='LM Studio · qwen/qwen3.5-9b';
+         const picked=await js(c,`(()=>{
            const boxes=[...document.querySelectorAll('#members input')];
-           const local=boxes.filter(b=>!b.disabled&&b.getAttribute('aria-label').startsWith('Ollama · '));
-           local.slice(0,2).forEach(b=>b.click());
-           return boxes.filter(b=>b.checked).map(b=>b.getAttribute('aria-label'));
+           for(const b of boxes)if(b.checked&&!b.disabled)b.click();
+           const ollama=boxes.find(b=>!b.disabled&&b.getAttribute('aria-label').startsWith('Ollama · '));
+           const lmStudio=boxes.find(b=>!b.disabled&&b.getAttribute('aria-label')===${JSON.stringify(lmTarget)});
+           if(ollama)ollama.click();
+           if(lmStudio)lmStudio.click();
+           return {
+             ollama:ollama?.getAttribute('aria-label')||null,
+             lmStudio:lmStudio?.getAttribute('aria-label')||null,
+             checked:boxes.filter(b=>b.checked).map(b=>b.getAttribute('aria-label')),
+             available:boxes.map(b=>({name:b.getAttribute('aria-label'),disabled:b.disabled})),
+             startDisabled:document.getElementById('start').disabled
+           };
          })()`);
-         assert.equal(names.length,2);
-         assert(names.every(n=>n.startsWith('Ollama · ')));
+         log('local council selection',picked);
+         assert(picked.ollama&&picked.ollama.startsWith('Ollama · '),'Ollama local member missing');
+         assert.equal(picked.lmStudio,lmTarget,'LM Studio qwen/qwen3.5-9b missing');
+         const expectedLocal=[picked.ollama,lmTarget];
+         const sortedExpected=[...expectedLocal].sort();
+         assert.equal(picked.checked.length,2);
+         assert.deepEqual([...picked.checked].sort(),sortedExpected);
+         assert.equal(picked.checked.filter(n=>n.startsWith('Ollama · ')).length,1);
+         assert.equal(picked.checked.filter(n=>n===lmTarget).length,1);
+         assert.equal(picked.startDisabled,false);
          await click(c,'start');
-         await until(()=>js(c,"!document.getElementById('record').disabled"),300000);
-         const status=await js(c,"document.getElementById('status').textContent");
-         log('local council',status);
+         await until(()=>js(c,"!document.getElementById('record').disabled"),360000);
+         await until(()=>js(c,"!document.querySelector('.typing')"),65000);
+         const councilResult=await js(c,`(()=>{
+           const members=[...document.querySelectorAll('#members .member')].map(row=>({
+             name:row.querySelector('input')?.getAttribute('aria-label')||'',
+             checked:Boolean(row.querySelector('input')?.checked),
+             state:row.dataset.state||'',
+             label:row.querySelector(':scope>small')?.textContent||'',
+             timing:row.querySelector('.responseTime')?.textContent||''
+           }));
+           const articles=[...document.querySelectorAll('#feed article')].map(a=>({
+             speaker:a.querySelector('.speaker b')?.textContent||'',
+             meta:a.querySelector('.speaker small')?.textContent||'',
+             text:a.querySelector('p')?.textContent||'',
+             summary:a.classList.contains('summary')
+           }));
+           return {
+             status:document.getElementById('status').textContent,
+             outcome:document.getElementById('outcome').textContent,
+             valid:document.getElementById('valid').textContent,
+             members,
+             articles
+           };
+         })()`);
          await shot(c,'council-result');
-         assert.match(status,/^完了 · 2\/2$/);
-         assert(await js(c,"!!document.getElementById('outcome').textContent"));
+         assert.match(councilResult.status,/^完了 · 2\/2$/);
+         assert(councilResult.outcome.length>0);
+         for(const name of expectedLocal){
+           const row=councilResult.members.find(m=>m.name===name);
+           assert(row&&row.checked&&row.state==='done','local member not done: '+name);
+         }
+         assert(councilResult.members.every(m=>m.state!=='error'));
+         assert(councilResult.articles.every(a=>!['Codex','Antigravity','Muse Code','Claude Code','Grok Build'].includes(a.speaker)));
+         for(const name of expectedLocal){
+           const bySpeaker=councilResult.articles.filter(a=>a.speaker===name&&a.text.trim().length>0);
+           assert.equal(bySpeaker.length,2,'expected opinion and review in feed for '+name);
+         }
+         assert(councilResult.articles.some(a=>a.summary&&a.text.trim().length>0));
+         const exportFile=path.join(dir,'export.json');
+         if(fs.existsSync(exportFile))fs.unlinkSync(exportFile);
          await click(c,'record');
-         assert(await js(c,"!document.getElementById('copySummary').disabled"));
+         await click(c,'saveJson');
+         await until(()=>js(c,"!document.getElementById('saveJson').disabled&&document.getElementById('notice').textContent.includes('保存しました')"));
+         const exported=JSON.parse(fs.readFileSync(exportFile,'utf8'));
+         assert(!exported.error,'local council error: '+exported.error);
+         assert.equal(exported.participants.length,2);
+         assert.deepEqual([...exported.participants].sort(),sortedExpected);
+         assert.equal(exported.order.length,2);
+         assert.deepEqual([...exported.order].sort(),sortedExpected);
+         assert(exported.tally&&Array.isArray(exported.tally.counts)&&exported.tally.counts.length===2);
+         const p1=exported.entries.filter(e=>e.phase===1);
+         const p2=exported.entries.filter(e=>e.phase===2);
+         const p3=exported.entries.filter(e=>e.phase===3);
+         assert.equal(p1.length,2);
+         assert.equal(p2.length,2);
+         assert.equal(p3.length,1);
+         assert.deepEqual(p1.map(e=>e.name).sort(),sortedExpected);
+         assert.deepEqual(p2.map(e=>e.name).sort(),sortedExpected);
+         assert(expectedLocal.includes(p3[0].name));
+         assert(exported.entries.every(e=>expectedLocal.includes(e.name)&&e.state==='done'&&!e.reason&&typeof e.text==='string'&&e.text.trim().length>0));
+         assert.equal(await js(c,"document.getElementById('copySummary').disabled"),Boolean(p3[0].proposalsOnly));
+         assert(await js(c,"!document.getElementById('copyAll').disabled&&!document.getElementById('copyOpinions').disabled&&!document.getElementById('copyReviews').disabled"));
+         log('local council',{
+           status:councilResult.status,
+           outcome:councilResult.outcome,
+           participants:exported.participants,
+           order:exported.order,
+           tally:exported.tally,
+           phases:exported.entries.map(e=>({phase:e.phase,name:e.name,state:e.state,len:e.text.trim().length,proposalsOnly:Boolean(e.proposalsOnly)}))
+         });
          await click(c,'dismiss');
        }
        if(mini){
+         assert(normal.isAlwaysOnTop()&&c.isAlwaysOnTop());
          await click(normal,'mini-deluxe');
          await until(()=>deluxe.window?.isFullScreen());
+         await until(()=>!c.isAlwaysOnTop());
          await click(deluxe.window,'openCouncil');await pause(350);
+         assert.equal(c.isAlwaysOnTop(),false);
          assert.deepEqual(windows().map(w=>w.id),[c.id]);
          assert.equal(await js(c,"document.getElementById('question').value"),question);
          await click(deluxe.window,'mini');
          await until(()=>!deluxe.window);
+         assert.equal(normal.isVisible(),false);
+         assert.equal(c.isAlwaysOnTop(),false);
+         normal.show();
+         await until(()=>normal.isVisible()&&c.isAlwaysOnTop());
+         log('mini','deluxe-pin-sync',{deluxeClosed:!deluxe.window,normalVisible:normal.isVisible(),normalTop:normal.isAlwaysOnTop(),councilTop:c.isAlwaysOnTop()});
        }
        const councilId=c.id;c.close();await until(()=>!deluxe.councilOpen());
        assert.equal(read().ui.miniMode,mini);

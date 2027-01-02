@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory=$true)][string]$CurrentVersion,
     [Parameter(Mandatory=$true)][string]$NextVersion,
     [Parameter(Mandatory=$true)][string]$ExpectedHash,
-    [Parameter(Mandatory=$true)][int]$OwnerPid
+    [Parameter(Mandatory=$true)][int]$OwnerPid,
+    [int]$LauncherPid = 0
 )
 
 Set-StrictMode -Version 2.0
@@ -265,7 +266,10 @@ function Start-Usage([string]$Argument) {
     Assert-PlainPath $exe
     $info = [Diagnostics.ProcessStartInfo]::new()
     $info.FileName = $exe
-    $info.WorkingDirectory = $install
+    $info.WorkingDirectory = [IO.Path]::GetDirectoryName($exe)
+    foreach ($key in @('PORTABLE_EXECUTABLE_FILE','PORTABLE_EXECUTABLE_DIR','PORTABLE_EXECUTABLE_APP_FILENAME')) {
+        $info.EnvironmentVariables.Remove($key)
+    }
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $info.Arguments = $Argument
@@ -293,6 +297,98 @@ function Wait-Startup([Diagnostics.Process]$Child) {
         Start-Sleep -Milliseconds $deadlineStep
     }
     throw 'startup'
+}
+
+
+# A portable EXE stays alive while its temporary Electron child runs. Pin the
+# parent process and both file identities before letting that child exit.
+function Assert-Launcher([string]$File,[string]$Version,[string]$Digest) {
+    Assert-PlainPath $File
+    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($File)
+    if ($info.ProductName -cne 'Codex Usage' -or $info.ProductVersion -cne $Version) { throw 'version' }
+    $actual = Get-FileDigest $File
+    if ($Digest -and $Digest -cne $actual) { throw 'hash' }
+    return $actual
+}
+
+function Test-DirectChild([int]$ChildId,[int]$ParentId) {
+    $record = Get-CimInstance Win32_Process -Filter "ProcessId = $ChildId" -ErrorAction Stop
+    return ($record -and $record.ParentProcessId -eq $ParentId -and $record.Name -ieq 'Codex Usage.exe')
+}
+
+function Install-Launcher {
+    $exe = $install
+    $download = [IO.Path]::Combine($work,'update.exe')
+    $backup = [IO.Path]::Combine($work,'previous.exe')
+    $launcher = [Diagnostics.Process]::GetProcessById($LauncherPid)
+    $launched = $null
+    $replaced = $false
+    $restart = $false
+    try {
+        [void]$launcher.Handle
+        if ($launcher.HasExited -or $launcher.MainModule.FileName -ine $exe -or
+            !($exe.EndsWith('.exe',[StringComparison]::OrdinalIgnoreCase)) -or
+            !(Test-DirectChild $OwnerPid $LauncherPid) -or (Test-Path -LiteralPath $backup)) { throw 'owner' }
+        $original = Assert-Launcher $exe $CurrentVersion ''
+        [void](Assert-Launcher $download $NextVersion $ExpectedHash)
+        Write-Marker 'ready' 'ready'
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        while ((Read-Marker 'commit') -cne 'commit') {
+            if ($watch.Elapsed.TotalSeconds -ge 90 -or $launcher.HasExited) { throw 'cancelled' }
+            Start-Sleep -Milliseconds 200
+        }
+        if (!$launcher.WaitForExit(120000)) { throw 'timeout' }
+        $restart = $true
+        [void](Assert-Launcher $exe $CurrentVersion $original)
+        [void](Assert-Launcher $download $NextVersion $ExpectedHash)
+        if (Test-Path -LiteralPath $backup) { throw 'stale' }
+        [IO.File]::Replace($download,$exe,$backup)
+        $replaced = $true
+        [void](Assert-Launcher $exe $NextVersion $ExpectedHash)
+        $launched = Start-Usage ('--ai-usage-updated=' + $workName)
+        $watch.Restart()
+        while (!$launched.HasExited -and $watch.Elapsed.TotalSeconds -lt 120) {
+            $json = Read-Marker 'started.json'
+            if ($json) {
+                $notice = ConvertFrom-Json -InputObject $json
+                if ($notice.version -cne $NextVersion -or !(Test-DirectChild $notice.pid $launched.Id) -or
+                    $launched.WaitForExit(1500)) { throw 'startup' }
+                $restart = $false
+                Write-Marker 'success' 'success'
+                [void](Assert-Launcher $backup $CurrentVersion $original)
+                [IO.File]::Delete($backup)
+                return
+            }
+            Start-Sleep -Milliseconds 250
+        }
+        throw 'startup'
+    } catch {
+        if ($restart) {
+            if ($launched -and !$launched.HasExited) {
+                # Only stop the new launcher's own verified Electron child.
+                $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($launched.Id)")
+                foreach ($child in $children) {
+                    if ($child.Name -ine 'Codex Usage.exe') { continue }
+                    $proc = [Diagnostics.Process]::GetProcessById($child.ProcessId)
+                    [void]$proc.Handle
+                    if (!$launched.HasExited -and (Test-DirectChild $proc.Id $launched.Id)) { $proc.Kill() }
+                    $proc.Dispose()
+                }
+                if (!$launched.WaitForExit(15000)) { throw 'busy' }
+            }
+            if ($replaced) {
+                [void](Assert-Launcher $backup $CurrentVersion $original)
+                [void](Assert-Launcher $exe $NextVersion $ExpectedHash)
+                [IO.File]::Replace($backup,$exe,$download)
+            }
+            [void](Assert-Launcher $exe $CurrentVersion $original)
+            [void](Start-Usage '--ai-usage-rollback')
+        }
+        throw
+    } finally {
+        $launcher.Dispose()
+        if ($launched) { $launched.Dispose() }
+    }
 }
 
 $failure = 'layout'
@@ -323,6 +419,11 @@ try {
         throw 'version'
     }
 
+    if ($LauncherPid -gt 0) {
+        $failure = 'launcher'
+        Install-Launcher
+        exit 0
+    }
     $failure = 'owner'
     $exe = [IO.Path]::Combine($install,$exeName)
     $owner = [Diagnostics.Process]::GetProcessById($OwnerPid)

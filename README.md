@@ -4,18 +4,30 @@ Windowsで5つのAIツールの残量とリセット日時を確認できます�
 
 Check limits and reset times for five AI tools on Windows. Keep Mini beside your work, compare accounts in Standard or monitor running jobs and PC load in Deluxe.
 
+## ダウンロード / Download
+
+**迷ったら単体EXE版を選んでください。** どちらも同じ機能です。片方だけで使えます。
+**Choose the standalone EXE if unsure.** Both editions have the same features. You only need one.
+
+<p>
+  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.9/AI-Usage-1.8.9-windows-x64.exe"><img src="docs/assets/button-app.png" alt="単体EXE版を直接ダウンロード（おすすめ） / Download EXE" width="252"></a>
+  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.9/CodexUsage-v1.8.9-windows-x64.zip"><img src="docs/assets/button-folder.png" alt="フォルダー版ZIPを直接ダウンロード / Download folder ZIP" width="252"></a>
+</p>
+
+- **単体EXE版**　ファイル1つで使いたい方へ。`AI-Usage-1.8.9-windows-x64.exe` を保存し、ダブルクリックします。初回は展開に少し時間がかかります。<br>**Standalone** — Save and double-click the EXE. Allow a moment for extraction.
+- **フォルダー版ZIP**　ファイル一式を自分で管理したい方へ。`CodexUsage-v1.8.9-windows-x64.zip` を右クリックして「すべて展開」を選び、展開先の `Codex Usage.exe` をダブルクリックします。中身は一緒に保管してください。<br>**Folder build** — Choose Extract All, then double-click `Codex Usage.exe`. Keep the extracted files together.
+
 <p>
   <a href="https://note.com/happy_duck780/n/n75393114c6c7"><img src="docs/assets/button-note.png" alt="noteで使い方を読む / Illustrated guide" width="202"></a>
-  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.9/AI-Usage-1.8.9-windows-x64.exe"><img src="docs/assets/button-app.png" alt="アプリをダウンロード / Windows x64 EXE" width="202"></a>
   <a href="https://raw.githubusercontent.com/FURUYAN1234/codex-usage-overlay/main/docs/AI_Usage_Manual_JA_EN.pdf"><img src="docs/assets/button-manual.png" alt="説明書PDF / Japanese and English manual" width="202"></a>
   <a href="https://www.youtube.com/watch?v=b4WOrNfLcUM"><img src="docs/assets/button-youtube.png" alt="全機能をYouTubeで見る / Watch the full guide on YouTube" width="202"></a>
 </p>
 
-**Windows x64 · v1.8.9**　単体EXEは未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.9/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
+**Windows x64 · v1.8.9**　どちらも未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.9/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
 
-The standalone EXE is unsigned. Check the source and SHA-256 before running it. The eight-page PDF covers both languages.
+Both builds are unsigned. Check the source and SHA-256 before running it. The eight-page PDF covers both languages.
 
-[ソースZIP / Source ZIP](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [操作ガイド / Instructions](docs/deluxe.md) · [技術解説 / Technical guide](docs/technical-guide.md) · [更新履歴 / Changelog](#changelog--更新履歴)
+[GitHubトップ / Repository](https://github.com/FURUYAN1234/codex-usage-overlay) · [開発者向けソースZIP（実行ファイルなし） / Source only](https://github.com/FURUYAN1234/codex-usage-overlay/archive/refs/heads/main.zip) · [操作ガイド / Instructions](docs/deluxe.md) · [技術解説 / Technical guide](docs/technical-guide.md) · [更新履歴 / Changelog](#changelog--更新履歴)
 
 ## 利用枠の並べ替え / Reorder providers
 
@@ -90,12 +102,11 @@ Selected AIs receive the question. Reviewers see unattributed proposals and the 
 
 ## 初めて使う方へ / Quick start
 
-単体版はデラックスで起動します。各AIの利用枠はログイン済みの対応ツールから取得します。AI Usageに各サービスのAPIキーを入力する必要はありません。
+どちらも初回はデラックスで開き、次回からは前回の表示モードで起動します。各AIの利用枠はログイン済みの対応ツールから取得します。AI Usageに各サービスのAPIキーを入力する必要はありません。
 
-The standalone app starts in Deluxe. It uses your existing sign-ins for quota checks. You do not need to enter API keys in AI Usage.
+Both editions start in Deluxe on first use and remember the last display mode. It uses your existing sign-ins for quota checks. You do not need to enter API keys in AI Usage.
 
-1. Windows x64用の **AI-Usage-1.8.9-windows-x64.exe** を保存してダブルクリックします。初回展開に少し時間がかかります。起動バッチ、管理者権限、Node.jsの導入、音声の追加ダウンロードは不要です。設定は現在のWindowsユーザーのアプリデータに保存されます。
-   Save and double-click the Windows x64 EXE. Allow time for extraction. No batch file, administrator access, Node.js installation or separate voice download is required. Settings are stored in the current Windows account.
+1. 上の「ダウンロード」で片方を選び、手順に沿って起動します。どちらも管理者権限やNode.jsの導入は不要です。<br>Choose one package above. Neither requires administrator privileges or a separate Node.js installation.
 2. **GoogleアカウントはAI Usageに入力しません。** Antigravityの利用枠はログイン済みのAntigravity CLIから取得します。予定はCodexに接続したGoogleカレンダーから読み取ります。Antigravityと同じGoogleアカウントを選べますが、カレンダーの利用許可は別です。接続済みなら再入力せず「更新」。未接続ならCodex側でGoogleカレンダーを接続してから「更新」を押します。
    **Do not enter Google credentials in AI Usage.** Antigravity uses its signed-in CLI. For events, connect Google Calendar in Codex. The same Google account can be selected, with separate Calendar authorization. When already connected, just press Refresh.
 3. カレンダーの右側に今日・明日の予定を表示します。日付を選ぶとその日と翌日に切り替わり、「今日」で戻ります。時計・祝日・アラーム・タイマーはGoogle連携なしで利用できます。利用枠の取得には対象のCLIとログインが必要です。T3の履歴にはローカルのT3データ、GPUの一部の値にはNVIDIAの計測環境が必要です。
@@ -111,7 +122,7 @@ The standalone app starts in Deluxe. It uses your existing sign-ins for quota ch
 | 本のアイコン / Manual | 日英の説明書PDFを開きます。トレイからも開けます。<br>Open the bilingual PDF from the header or tray. |
 | 設定 / Settings | 小型・標準の歯車から共通の別ウィンドウ「接続・アカウント設定」を開き、デラックスは「設定」内の「接続・アカウント設定」から同じ画面を開きます。表示モード・位置・サイズ・最前面・デラックスの診断を保ったまま、日本語・英語、配色、スリープ抑止、再ログイン、Claude連携、更新、ショートカット、終了など既存の項目を操作できます。「確定」「キャンセル」「×」で閉じ、再ログイン後は従来通り自動更新されます。<br>The gear in Mini and Standard opens a shared **Connections & accounts** window, and Deluxe opens the same window from Settings → **Connections & accounts**. View mode, position, size, Always on top and Deluxe diagnostics stay intact. Existing options (language, appearance, keep awake, sign-in, Claude integration, updates, shortcuts, quit), sign-in flows and automatic refresh after sign-in are unchanged. Close with Apply, Cancel or ×. |
 | 標準の ▾ / ▸ と ↑ / ↓ / Card controls | サービスを折りたたみ、または並べ替えます。並び順は小型にも反映されます。<br>Collapse or reorder cards. Mini follows the same order. |
-| 標準のウィンドウ操作 / Standard window | 「─」は最小化、「□」は最大化・復元、「×」はトレイに収納。フォルダー版はCtrl+Shift+Uで表示を切り替えます。<br>Minimize, maximize or restore, or use × to hide to the tray. Ctrl+Shift+U toggles visibility in the folder build. |
+| 標準のウィンドウ操作 / Standard window | 「─」は最小化、「□」は最大化・復元、「×」はトレイに収納。どちらもCtrl+Shift+Uで表示を切り替えます。<br>Minimize, maximize or restore, or use × to hide to the tray. Ctrl+Shift+U toggles visibility in either edition. |
 
 標準はカードの量に合わせて高さを調整します。終了するには「接続・アカウント設定」の「アプリを終了」またはトレイの終了操作を使います。
 
@@ -231,20 +242,16 @@ Codex can make three attempts within one read. A temporary connection failure ca
 
 ## 更新と自動起動 / Updates and startup
 
-| 入手した形式 / Edition | 更新方法 / How to update |
-| --- | --- |
-| 単体EXE / Standalone | 新版のEXEを開くと、同じ設定を使う対応版は旧版を終了して新版に切り替えます。フォルダー版とは設定の保存先が異なります。<br>Open the new EXE. With a shared profile, a supported older build exits before the new one starts. Settings are separate from the folder installation. |
-| 従来のフォルダー版 / Folder installation | 同じフォルダー内のファイルをまとめて保ち、`Codex Usage.exe` を起動します。v1.6.0以降は起動時に正式版を確認します。<br>Keep the files together and start `Codex Usage.exe`. Since v1.6.0 the app checks for stable releases on startup. |
+**v1.8.9から単体EXE版とフォルダー版の更新手順は共通です。** 起動時と、その後6時間ごとに新版を確認します。「更新して再起動」で使用中の形式のファイルを取得し、SHA-256を照合してから差し替えて再起動します。「後で」を選んだ場合も「設定」→「アプリの更新を確認」からいつでも再開できます。合議画面を開いている間や認証中は更新を保留します。
 
-初回に旧版の終了を求められたら、通知領域のAI Usageを右クリックして「終了」し、「再試行」を押します。切り替えが保留になった場合は、合議画面を閉じ、認証・残量復旧・更新の完了後に新版を開き直してください。
+**Both formats use the same updater from v1.8.9.** It checks at startup and every six hours. Choose **Update** to download, verify and restart, or **Later** to postpone. You can check again in Settings. Updates wait while Council is open or sign-in is in progress.
 
-If prompted on first upgrade, right-click AI Usage in the tray, choose Quit, then Retry. If switching is deferred, close Council, finish any sign-in, recovery or update and reopen the new EXE.
-
-**フォルダー版のみ / Folder installation only**
+- 初期設定は通知です。確認を省きたい場合のみ「アプリ更新を自動適用」をオンにします。旧版で自動適用がオンだった場合も、v1.8.9で改めて選べます。<br>Notifications are the default. Enable automatic installation if preferred, including after upgrading from older versions.
+- **v1.8.8以前の単体EXEから移行する方**は、今回だけ上の単体EXEを保存して開いてください。旧版の終了を求められたらトレイの「終了」→「再試行」。次回からはアプリ内で更新できます。<br>Users of older standalone versions need to open the new EXE once. Quit the old copy from the tray and retry if prompted.
+- 両形式で既存の設定を引き継ぎます。旧版で両方の設定がすでにある場合は、上書きを避けるためそれぞれの設定を使います。<br>Existing preferences carry over. When two legacy profiles already exist, each keeps its own settings.
 
 - v1.5.5以前からは、旧版を終了し、新しいフォルダー版を空の専用フォルダーに展開してショートカットを更新します。ソースZIPにはビルド済みの実行ファイルは入っていません。<br>For v1.5.5 or earlier, quit, extract the new packaged folder build into an empty directory and update your shortcuts. The source ZIP contains no ready-to-run executable.
-- 「設定」→「アプリの更新を確認」で手動確認できます。「アプリ更新を自動適用」はv1.6.2から初期オン。保存済みのオフは維持します。オフの場合は「更新して再起動」または「後で」を選べます。<br>Check manually in Settings. Auto-install defaults to on since v1.6.2 and respects a saved off preference. When off, choose to update and restart or defer.
-- 展開先と親フォルダーへの書き込みが必要です。アプリのフォルダーにファイルを追加・変更すると更新を見送ります。新版の起動に失敗した場合は旧版への復元を試みます。<br>Keep the application directory and its parent writable. Extra or modified files can prevent an update. If the new window fails to launch, the updater attempts a rollback.
+- 保存先への書き込みが必要です。アプリのフォルダーにファイルを追加・変更すると更新を見送ります。新版の起動に失敗した場合は旧版への復元を試みます。<br>Keep the application directory and its parent writable. Extra or modified files can prevent an update. If the new window fails to launch, the updater attempts a rollback.
 
 ### Windowsサインイン時の起動 / Start at sign-in
 
@@ -264,7 +271,7 @@ Create a shortcut to the EXE you use, open `shell:startup` with Win+R and place 
 
 ## Data handling / データの扱い
 
-The folder installation requests public release metadata and selected update files from GitHub without sending account details or usage readings. / フォルダー版は更新確認のためGitHubに接続します。AIのアカウント情報・残量・ログイン情報は更新要求に含めません。
+Both editions request public release metadata and selected update files from GitHub without sending account details or usage readings. / 両形式とも更新確認のためGitHubに接続します。AIのアカウント情報・残量・ログイン情報は更新要求に含めません。
 
 If the display process stops, the app attempts to reload it. A small local lifecycle log records event times, version, process ID and exit categories. / 表示処理が異常終了すると、画面の再読み込みを試みます。起動や終了の時刻・版・プロセス番号・終了区分は端末内の小さなログに記録します。画面が見えない場合はトレイから再表示し、アイコンもなければアプリを起動し直してください。
 
@@ -341,7 +348,7 @@ Keep quiet helper consoles in the notification area while jobs continue. / 実�
 
 ## Changelog / 更新履歴
 
-- **v1.8.9 (2027-01-02)** — Open the same AI Council window from Mini, Standard or Deluxe. / 小型と標準にも「AI合議」を追加しました。どの表示モードからも同じ別ウィンドウで相談できます。
+- **v1.8.9 (2027-01-02)** — Open the same AI Council window from Mini, Standard or Deluxe. Both builds now offer one-click updates and restore the last mode. / 小型と標準にも「AI合議」を追加しました。どの表示モードからも同じ別ウィンドウで相談できます。両形式で新版の通知とボタンによる更新、前回モードでの起動に対応しました。
 - **v1.8.8 (2026-12-31)** — Restored dark backgrounds for quota cards and status labels in Standard mode. / 標準モードのダーク表示で、利用枠のカードと取得状況の背景を暗くし、残量やリセット時刻を読みやすくしました。
 - **v1.8.7 (2026-12-31)** — Drag to reorder AI providers in Deluxe. Quota updates no longer interrupt a click or drag. / デラックスでAIの行をドラッグして並べ替えられます。残量更新がクリックやドラッグに重なっても操作を続けられます。
 - **v1.8.6 (2026-12-31)** — Mini and Standard now open a shared **Connections & accounts** window from the gear button, and Deluxe opens the same window from Settings → **Connections & accounts**, preserving the view mode, window position, size, Always on top state and Deluxe diagnostics. Close with Apply, Cancel or ×. Existing settings, authentication methods and automatic refresh after sign-in remain unchanged. / 小型・標準の歯車から共通の別ウィンドウ「接続・アカウント設定」を開き、デラックスも「設定」内の「接続・アカウント設定」から同じ画面を開くようにしました。表示モード・位置・サイズ・最前面・デラックスの診断を維持したまま操作でき、「確定」「キャンセル」「×」で閉じられます。既存の設定項目、認証方式、再ログイン後の自動更新は従来通りです。
