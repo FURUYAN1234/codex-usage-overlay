@@ -1,4 +1,10 @@
-# AI Usage v1.8.8 · Technical guide / 技術解説
+# AI Usage v1.8.9 · Technical guide / 技術解説
+
+## 1.8.9 · 3つの表示モードから開くAI合議 / One AI Council window across modes
+
+小型と標準のボタンは、デラックスと同じ合議ウィンドウを呼び出します。すでに開いているときはその窓を前面に戻すため、入力中の質問や進行中の合議を維持できます。ボタンを押しただけでは質問を送信しません。
+
+Mini and Standard use the same Council window as Deluxe. Pressing the button again brings the existing window forward, preserving a draft or an active discussion. Opening the window does not send the question.
 
 ## 1.8.8 · 標準モードの配色 / Standard mode colors
 

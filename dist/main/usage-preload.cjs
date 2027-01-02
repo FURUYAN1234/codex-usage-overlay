@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('codexUsage',{
   onAlarms:fn=>ipcRenderer.on('alarm:changed',fn),
   language:lang=>ipcRenderer.send('usage:language',lang),
   deluxe(){ipcRenderer.send('usage:deluxe');},
+  council(){ipcRenderer.send('usage:council');},
   settings(){ipcRenderer.send('usage:settings');},
   onState(handler){ipcRenderer.on('usage:state',(_event,value)=>handler(value));},
   checkVersion(){ipcRenderer.send('usage:check-update');},

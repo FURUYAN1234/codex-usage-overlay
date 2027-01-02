@@ -1177,8 +1177,13 @@ void handoff.acquire(retryLegacy).then(acquired=>{
         if((mode==='normal'&&state.ui.miniMode)||(mode==='mini'&&!state.ui.miniMode))toggleMiniMode();
         if(!deluxeTest)showAndFocusWindow();
       }});
+    const pages=['usage.html','deluxe/index.html','settings.html'].map(name=>new URL('../renderer/'+name,import.meta.url).href);
     ipcMain.on('usage:language',(event,lang)=>{if(allowed(event)&&['ja','en'].includes(lang)){trayLanguage=lang;rebuildTray()}});
     ipcMain.on('usage:deluxe',event=>{if(allowed(event))deluxe.open()});
+    ipcMain.on('usage:council',event=>{
+      if(quitting||!allowed(event)||event.senderFrame!==event.sender.mainFrame||event.senderFrame?.url!==pages[0])return;
+      deluxe.openCouncil();
+    });
     ipcMain.on('usage:settings',event=>{
       if(allowed(event)&&event.senderFrame===event.sender.mainFrame)settings.open(deluxe.window||win);
     });
@@ -1199,7 +1204,6 @@ void handoff.acquire(retryLegacy).then(acquired=>{
       }
     });
     const shortcuts=windowsShortcuts(app,shell,handoff.previous,deluxeTest?app.getPath('userData'):null);
-    const pages=['usage.html','deluxe/index.html','settings.html'].map(name=>new URL('../renderer/'+name,import.meta.url).href);
     ipcMain.handle('usage:shortcut',(e,location,action)=>{
       const page=e.sender===win?.webContents?0:e.sender===deluxe?.window?.webContents?1:settings.allowed(e)?2:-1;
       if(page<0||e.senderFrame!==e.sender.mainFrame||e.senderFrame.url!==pages[page]||
@@ -1290,6 +1294,7 @@ void handoff.acquire(retryLegacy).then(acquired=>{
     if(quitting)return;
     event.preventDefault();
     quitting=true;
+    deluxe?.closeCouncil();
     deluxe?.close('hide');
     lifecycle('before-quit');
     clearInterval(codexTimer);

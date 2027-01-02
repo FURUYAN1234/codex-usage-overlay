@@ -1,4 +1,4 @@
-# AI Usage / 残量（旧：Codex Usage）v1.8.8
+# AI Usage / 残量（旧：Codex Usage）v1.8.9
 
 Windowsで5つのAIツールの残量とリセット日時を確認できます。作業中は横長の小型バー、次の作業を決めるときは標準のカード、サブモニターにはデラックスを使えます。
 
@@ -6,12 +6,12 @@ Check limits and reset times for five AI tools on Windows. Keep Mini beside your
 
 <p>
   <a href="https://note.com/happy_duck780/n/n75393114c6c7"><img src="docs/assets/button-note.png" alt="noteで使い方を読む / Illustrated guide" width="202"></a>
-  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.8/AI-Usage-1.8.8-windows-x64.exe"><img src="docs/assets/button-app.png" alt="アプリをダウンロード / Windows x64 EXE" width="202"></a>
+  <a href="https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.9/AI-Usage-1.8.9-windows-x64.exe"><img src="docs/assets/button-app.png" alt="アプリをダウンロード / Windows x64 EXE" width="202"></a>
   <a href="https://raw.githubusercontent.com/FURUYAN1234/codex-usage-overlay/main/docs/AI_Usage_Manual_JA_EN.pdf"><img src="docs/assets/button-manual.png" alt="説明書PDF / Japanese and English manual" width="202"></a>
   <a href="https://www.youtube.com/watch?v=b4WOrNfLcUM"><img src="docs/assets/button-youtube.png" alt="全機能をYouTubeで見る / Watch the full guide on YouTube" width="202"></a>
 </p>
 
-**Windows x64 · v1.8.8**　単体EXEは未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.8/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
+**Windows x64 · v1.8.9**　単体EXEは未署名です。開く前に配布元と [SHA256SUMS.txt](https://github.com/FURUYAN1234/codex-usage-overlay/releases/download/v1.8.9/SHA256SUMS.txt) を確認してください。説明書は日本語・英語併記の全8ページです。
 
 The standalone EXE is unsigned. Check the source and SHA-256 before running it. The eight-page PDF covers both languages.
 
@@ -61,9 +61,9 @@ The 72% and 38% match the card above. Each ring shows the lowest remaining perce
 
 ## AI合議 / AI Council
 
-デラックスの「AI合議」を開くと、複数のAIに同じ質問を送り、各案の理由や異論を見比べられます。下の例では、初めて図書館を訪れた人に本の探し方をどう案内するかを相談しました。Claude Codeの案1に5票が集まり、議長のCodexが提案をまとめています。
+小型・標準・デラックスのどの画面でも「AI合議」を押すと、表示モードを変えずに別ウィンドウが開きます。もう一度押すと、入力中の質問を残したまま同じ窓が前面に戻ります。複数のAIに同じ質問を送り、各案の理由や異論を見比べられます。下の例では、初めて図書館を訪れた人に本の探し方をどう案内するかを相談しました。Claude Codeの案1に5票が集まり、議長のCodexが提案をまとめています。
 
-Open **AI Council** in Deluxe to compare answers to a single question, including the reasons and objections behind each proposal. In the example below, five AIs considered how to help first-time library visitors find books. Proposal 1 from Claude Code received five votes. Codex chaired the discussion and wrote the synthesis.
+Select **AI Council** in Mini, Standard or Deluxe. A separate window opens without switching modes. Select it again to bring your draft back to the front. You can compare answers to a single question, including the reasons and objections behind each proposal. In the example below, five AIs considered how to help first-time library visitors find books. Proposal 1 from Claude Code received five votes. Codex chaired the discussion and wrote the synthesis.
 
 ![AI合議の参加AI・議事録・採決結果 / AI Council participants, transcript and votes](docs/ai-council.png)
 
@@ -94,7 +94,7 @@ Selected AIs receive the question. Reviewers see unattributed proposals and the 
 
 The standalone app starts in Deluxe. It uses your existing sign-ins for quota checks. You do not need to enter API keys in AI Usage.
 
-1. Windows x64用の **AI-Usage-1.8.8-windows-x64.exe** を保存してダブルクリックします。初回展開に少し時間がかかります。起動バッチ、管理者権限、Node.jsの導入、音声の追加ダウンロードは不要です。設定は現在のWindowsユーザーのアプリデータに保存されます。
+1. Windows x64用の **AI-Usage-1.8.9-windows-x64.exe** を保存してダブルクリックします。初回展開に少し時間がかかります。起動バッチ、管理者権限、Node.jsの導入、音声の追加ダウンロードは不要です。設定は現在のWindowsユーザーのアプリデータに保存されます。
    Save and double-click the Windows x64 EXE. Allow time for extraction. No batch file, administrator access, Node.js installation or separate voice download is required. Settings are stored in the current Windows account.
 2. **GoogleアカウントはAI Usageに入力しません。** Antigravityの利用枠はログイン済みのAntigravity CLIから取得します。予定はCodexに接続したGoogleカレンダーから読み取ります。Antigravityと同じGoogleアカウントを選べますが、カレンダーの利用許可は別です。接続済みなら再入力せず「更新」。未接続ならCodex側でGoogleカレンダーを接続してから「更新」を押します。
    **Do not enter Google credentials in AI Usage.** Antigravity uses its signed-in CLI. For events, connect Google Calendar in Codex. The same Google account can be selected, with separate Calendar authorization. When already connected, just press Refresh.
@@ -288,7 +288,7 @@ To build and verify the Windows x64 ZIP, run the following from a clean checkout
 npm ci
 npm run pack
 python scripts/verify_package.py build
-python scripts/verify_package.py verify release-build/CodexUsage-v1.8.8-windows-x64.zip
+python scripts/verify_package.py verify release-build/CodexUsage-v1.8.9-windows-x64.zip
 ```
 
 The verifier compares the extracted files against the internal SHA-256 manifest. / 検証スクリプトは、ZIPを展開して同梱のSHA-256マニフェストと照合します。
@@ -341,6 +341,7 @@ Keep quiet helper consoles in the notification area while jobs continue. / 実�
 
 ## Changelog / 更新履歴
 
+- **v1.8.9 (2027-01-02)** — Open the same AI Council window from Mini, Standard or Deluxe. / 小型と標準にも「AI合議」を追加しました。どの表示モードからも同じ別ウィンドウで相談できます。
 - **v1.8.8 (2026-12-31)** — Restored dark backgrounds for quota cards and status labels in Standard mode. / 標準モードのダーク表示で、利用枠のカードと取得状況の背景を暗くし、残量やリセット時刻を読みやすくしました。
 - **v1.8.7 (2026-12-31)** — Drag to reorder AI providers in Deluxe. Quota updates no longer interrupt a click or drag. / デラックスでAIの行をドラッグして並べ替えられます。残量更新がクリックやドラッグに重なっても操作を続けられます。
 - **v1.8.6 (2026-12-31)** — Mini and Standard now open a shared **Connections & accounts** window from the gear button, and Deluxe opens the same window from Settings → **Connections & accounts**, preserving the view mode, window position, size, Always on top state and Deluxe diagnostics. Close with Apply, Cancel or ×. Existing settings, authentication methods and automatic refresh after sign-in remain unchanged. / 小型・標準の歯車から共通の別ウィンドウ「接続・アカウント設定」を開き、デラックスも「設定」内の「接続・アカウント設定」から同じ画面を開くようにしました。表示モード・位置・サイズ・最前面・デラックスの診断を維持したまま操作でき、「確定」「キャンセル」「×」で閉じられます。既存の設定項目、認証方式、再ログイン後の自動更新は従来通りです。

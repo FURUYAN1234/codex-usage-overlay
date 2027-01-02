@@ -50,6 +50,13 @@ function localizeHeader(){
    else window.codexUsage.toggleMiniMode()
   })
  }
+ const councilLabel=t('AI合議','AI Council')
+ for(const id of ['council','mini-council']){
+  const btn=$('#'+id)
+  if(!btn)continue
+  btn.querySelector('span').textContent=btn.title=councilLabel
+  btn.setAttribute('aria-label',councilLabel)
+ }
 }
 function refreshLocale(){
  const options={timeZone:validZone(localStorage.zone)?localStorage.zone:pcZone(),hour:'2-digit',minute:'2-digit',hour12:localStorage.hour12==='true'}
@@ -93,6 +100,8 @@ $('#maximize')?.addEventListener('click',()=>{window.codexUsage.maximize();});
 $('#hide').addEventListener('click',()=>{window.codexUsage.hide();});
 $('#mini-pin').addEventListener('click',()=>window.codexUsage.pin());
 $('#mini-refresh').addEventListener('click',requestRefresh);
+$('#council')?.addEventListener('click',()=>window.codexUsage.council());
+$('#mini-council')?.addEventListener('click',()=>window.codexUsage.council());
 
 window.codexUsage.onState(value=>{state=value;render();if(!state.ui.miniMode){if(pendingAlarm){pendingAlarm=false;openAlarms()}if(pendingGuide){pendingGuide=false;openGuide()}}});
 window.codexUsage.ready();

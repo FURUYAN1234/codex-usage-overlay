@@ -65,6 +65,103 @@ export async function verify(normal,deluxe,read,alarms,settings,loginTest){
  try{
    log('app',app.getVersion(),app.isPackaged);
    normal.webContents.setBackgroundThrottling(false);
+   if(process.argv.includes('--council-window-test')&&process.env.CODEX_USAGE_USER_DATA_DIR){
+     const {BrowserWindow}=await import('electron');
+     const windows=()=>BrowserWindow.getAllWindows().filter(w=>w.webContents.getURL().endsWith('/deluxe/council.html'));
+     if(deluxe.window){
+       await until(()=>deluxe.window.isFullScreen());
+       await click(deluxe.window,'normal');
+       await until(()=>!deluxe.window);
+     }
+     normal.show();
+     const order=[...read().ui.providerOrder];
+     const question='初めて図書館を使う人に、本の探し方を一文で案内してください。';
+     for(const mini of [false,true]){
+       if(mini)await click(normal,'mini-toggle');
+       await until(()=>read().ui.miniMode===mini);
+       const key=mini?'mini':'standard',id=mini?'mini-council':'council';
+       await pause(550);
+       const [width,height]=normal.getContentSize();
+       for(const [lang,theme] of [['en','light'],['ja','dark']]){
+         await js(normal,`localStorage.language='${lang}';window.dispatchEvent(new StorageEvent('storage',{key:'language'}));document.documentElement.dataset.theme='${theme}'`);
+         for(const size of mini?[340,370,441,485,496,561,600,width]:[420,width]){
+           normal.setContentSize(size,height);
+           normal.webContents.invalidate();
+           await until(async()=>Math.abs(await js(normal,"innerWidth")-size)<=3);
+           const result=await js(normal,`(()=>{
+             const button=document.getElementById('${id}');
+             if(!button)return {missing:true};
+             button.focus();
+             const bar=button.closest('header,.commonBar');
+             const clipped=[...bar.querySelectorAll('button')].filter(b=>{
+               const r=b.getBoundingClientRect();
+               return r.width&&(r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1||b.scrollWidth>b.clientWidth+1||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)));
+             }).map(b=>b.id||b.textContent);
+             return {size:innerWidth,clipped,focused:document.activeElement===button,label:button.innerText,drag:getComputedStyle(button).webkitAppRegion};
+           })()`);
+           log(key,lang,size,result);
+           assert(!result.missing,id+' missing');
+           assert.equal(result.label,lang==='ja'?'AI合議':'AI Council');
+           assert.equal(result.drag,'no-drag');
+           assert(result.focused);
+           assert.deepEqual(result.clipped,[]);
+         }
+         await shot(normal,key+'-'+theme);
+         const clip=await js(normal,"document.querySelector('"+(mini?'#mini-bar .commonBar':'#full-header')+"').getBoundingClientRect().bottom");
+         const header=await normal.webContents.capturePage({x:0,y:0,width:normal.getContentSize()[0],height:Math.floor(clip)});
+         fs.writeFileSync(path.join(dir,key+'-'+theme+'-bar.png'),header.toPNG());
+       }
+       await click(normal,id);await click(normal,id);
+       await until(()=>windows().length===1);
+       const [c]=windows();
+       await until(()=>js(c,"!!document.querySelector('#members input')"),18000);
+       await until(()=>c.isVisible());
+       assert(!deluxe.window&&deluxe.councilOpen());
+       assert.equal(read().ui.miniMode,mini);
+       await click(c,'clear');
+       await js(c,`document.getElementById('question').value=${JSON.stringify(question)};document.getElementById('question').dispatchEvent(new Event('input'))`);
+       assert(await js(c,"document.getElementById('start').disabled"));
+       c.minimize();await until(()=>c.isMinimized());
+       await click(normal,id);await until(()=>c.isVisible()&&!c.isMinimized());
+       assert.deepEqual(windows().map(w=>w.id),[c.id]);
+       assert.equal(await js(c,"document.getElementById('question').value"),question);
+       await shot(c,key+'-council');
+       if(mini&&process.argv.includes('--test-local-ollama')){
+         const names=await js(c,`(()=>{
+           const boxes=[...document.querySelectorAll('#members input')];
+           const local=boxes.filter(b=>!b.disabled&&b.getAttribute('aria-label').startsWith('Ollama · '));
+           local.slice(0,2).forEach(b=>b.click());
+           return boxes.filter(b=>b.checked).map(b=>b.getAttribute('aria-label'));
+         })()`);
+         assert.equal(names.length,2);
+         assert(names.every(n=>n.startsWith('Ollama · ')));
+         await click(c,'start');
+         await until(()=>js(c,"!document.getElementById('record').disabled"),300000);
+         const status=await js(c,"document.getElementById('status').textContent");
+         log('local council',status);
+         await shot(c,'council-result');
+         assert.match(status,/^完了 · 2\/2$/);
+         assert(await js(c,"!!document.getElementById('outcome').textContent"));
+         await click(c,'record');
+         assert(await js(c,"!document.getElementById('copySummary').disabled"));
+         await click(c,'dismiss');
+       }
+       if(mini){
+         await click(normal,'mini-deluxe');
+         await until(()=>deluxe.window?.isFullScreen());
+         await click(deluxe.window,'openCouncil');await pause(350);
+         assert.deepEqual(windows().map(w=>w.id),[c.id]);
+         assert.equal(await js(c,"document.getElementById('question').value"),question);
+         await click(deluxe.window,'mini');
+         await until(()=>!deluxe.window);
+       }
+       const councilId=c.id;c.close();await until(()=>!deluxe.councilOpen());
+       assert.equal(read().ui.miniMode,mini);
+       assert.deepEqual(read().ui.providerOrder,order);
+       log(key,'shared window and mode retained',councilId);
+     }
+     pass=true;log('pass');return;
+   }
    if(!deluxe.window){
      await pause(900);await shot(normal,'normal');
      await click(normal,'mini-toggle');await pause(450);

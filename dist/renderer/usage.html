@@ -7,6 +7,7 @@
 <header class="titlebar" id="full-header">
   <div class="title-left"><span class="brand" aria-hidden="true">AI</span><h1>AI Usage<small id="app-version"></small></h1></div>
   <div class="window-actions">
+    <button id="council" class="councilBtn" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2 22 8v8l-10 6-10-6V8zM2 8l10 5 10-5m-10 5v9"/><circle cx="12" cy="8" r="2"/></svg><span>AI合議</span></button>
     <span class="win-sep" aria-hidden="true"></span>
     <button id="minimize" class="win-ctrl" type="button" title="Minimize / 最小化" aria-label="Minimize / 最小化"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><line x1="1" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1.2"/></svg></button>
     <button id="maximize" class="win-ctrl" type="button" title="Maximize / 最大化" aria-label="Maximize / 最大化"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="1.6" y="1.6" width="8.8" height="8.8" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
@@ -16,7 +17,7 @@
 </header>
 
 <section id="mini-bar" class="mini-bar" hidden aria-label="Compact usage summary / 小型残量バー">
-  <div class="commonBar"><div id="miniModes"></div><div class="commonTools"><button id="mini-pin"></button><button id="mini-alarm"></button><button id="mini-refresh"></button><button id="mini-manual"></button><button id="mini-settings" aria-haspopup="dialog"></button></div></div>
+  <div class="commonBar"><div id="miniModes"></div><button id="mini-council" class="councilBtn" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2 22 8v8l-10 6-10-6V8zM2 8l10 5 10-5m-10 5v9"/><circle cx="12" cy="8" r="2"/></svg><span>AI合議</span></button><div class="commonTools"><button id="mini-pin"></button><button id="mini-alarm"></button><button id="mini-refresh"></button><button id="mini-manual"></button><button id="mini-settings" aria-haspopup="dialog"></button></div></div>
   <div id="mini-chips" class="mini-chips"></div>
 </section>
 

@@ -8,7 +8,7 @@ export const sections=[
  ['配色と言語','Appearance and language','自動はWindowsのライト・ダーク設定に追従します。配色と表示言語は3モード共通です。固定する場合はライトかダークを選びます。','Auto follows Windows. Choose Light or Dark to override it. Appearance and language apply across all three modes.'],
  ['表示の整理','Arrange panels','見出しを別のパネルにドラッグして位置を交換します。矢印で非表示にし、上の「表示」でチェックして確定すると戻せます。矢印にフォーカスしてAlt＋左右でも移動できます。設定の「配置をリセット」→「確定」で元に戻します。','Drag a heading onto another panel to swap them. Hide with the chevron. Restore via Panels → check → Apply. Focus the chevron and press Alt + Left or Right to move. Use Settings → Reset layout → Apply to restore defaults.']]],
  ['AI合議','AI Council',[
- ["AI合議を開く","Open AI Council","デラックスの「AI合議」を押します。初期選択はクラウドのみ。「全員」「クラウドのみ」「ローカルのみ」「解除」と個別のチェックで2つ以上を選びます。足りなければ各ツールにログインするか、ローカルモデルを起動して「再検出」。","In Deluxe, open AI Council. Only cloud AIs start selected. Use Select all, Cloud only, Local only, None or individual checkboxes to choose at least two. Sign in to the tools or start local models, then press Refresh if needed."],
+ ["AI合議を開く","Open AI Council","小型・標準・デラックスの「AI合議」で別窓を開きます。初期選択はクラウドのみ。「全員」「クラウドのみ」「ローカルのみ」「解除」と個別のチェックで2つ以上を選びます。足りなければ各ツールにログインするか、ローカルモデルを起動して「再検出」。","Open AI Council in a separate window from Mini, Standard or Deluxe. Only cloud AIs start selected. Use Select all, Cloud only, Local only, None or individual checkboxes to choose at least two. Sign in to the tools or start local models, then press Refresh if needed."],
  ["質問と送信先","Question and recipients","入力は最大10,000文字。「音声入力」はWindowsの日本語認識を使います。文字と宛先を確認し「合議を開始」。選んだAIに質問を送り、発言者名を伏せた案を共有します。評価は議長にも渡ります。秘密は入力しないでください。","Enter up to 10,000 characters or dictate in Japanese using Windows. Check the text and recipients before Start council. Selected AIs receive the question and compare unattributed proposals. The chair also receives reviews. Keep secrets out."],
  ["採決と利用枠","Votes and usage","独立回答、相互評価、総合回答の順です。回答または評価が2件未満なら次に進みません。得票と理由を確認します。複数回の送信で利用枠を消費し、契約により費用や提供元の履歴が発生します。「中止」でも送信済み分は戻りません。","Check the individual answers, reviews and votes, then the synthesis. Each of the first two stages needs two responses. Multiple requests can use quota, incur charges and leave provider records. Stop cannot retract sent requests."],
  ["聞く・入力に戻る","Listen or start over","「読み上げ」をONにするとAI別に声を割り当て、再生位置を追います。速度は1～2.5倍。スクロール後は「読上位置へ」。結果の「クリア」で入力に戻ります。","Read aloud assigns voices by AI and follows playback at 1× to 2.5×. After scrolling, press Follow voice. Press Clear on the results to return to input."],
@@ -50,7 +50,7 @@ export const sections=[
  ['出典・ライセンス','Sources and licenses','内閣府「国民の祝日」CSVを加工。kome-ttsはApache License 2.0。ライセンスと帰属は同梱のdocs/kome-ttsに収録しています。','Adapted from the Cabinet Office holiday CSV. The bundled kome-tts engine is under Apache License 2.0. See docs/kome-tts for notices and licenses.']]]
 ]
 export function markup(){
- return sections.map(([ja,en,items],i)=>'<article><div class="guideTitle"><b>AI Usage</b>　/　1.8.8　　0'+(i+1)+'　　'+ja+'　·　'+en+'</div>'+items.map(([j,e,a,b])=>'<div class="guidePair"><div><h3>'+j+'</h3>'+a+'</div><div lang="en"><h3>'+e+'</h3>'+b+'</div></div>').join('')+'</article>').join('')
+ return sections.map(([ja,en,items],i)=>'<article><div class="guideTitle"><b>AI Usage</b>　/　1.8.9　　0'+(i+1)+'　　'+ja+'　·　'+en+'</div>'+items.map(([j,e,a,b])=>'<div class="guidePair"><div><h3>'+j+'</h3>'+a+'</div><div lang="en"><h3>'+e+'</h3>'+b+'</div></div>').join('')+'</article>').join('')
 }
 export function openGuide(){
  const d=document.createElement('dialog')

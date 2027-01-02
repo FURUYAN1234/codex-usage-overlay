@@ -161,5 +161,5 @@ export function createDeluxe({normal,read,refreshAll,move,restore,openSettings,c
     else if(name==='up'||name==='down')move(id,name);
     else if(name==='reorder')move(id?.id,name,id?.index);
   });
-  return {open,publish,councilOpen:openCouncil.isOpen,...(testing?{testConnection:diag.connection}:{}),get window(){return win},close(name){target=name;win?.close()}};
+  return {open,openCouncil,closeCouncil:openCouncil.close,publish,councilOpen:openCouncil.isOpen,...(testing?{testConnection:diag.connection}:{}),get window(){return win},close(name){target=name;win?.close()}};
 }

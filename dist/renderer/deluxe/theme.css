@@ -88,3 +88,7 @@ html[data-theme=light] .provider:hover{background:#e6f1fc}
 html[data-theme=light] #providers.reordering .provider:hover{background:none;color:var(--dim)}
 html[data-theme=light] #providers.reordering .provider.dragging,html[data-theme=light] #providers.reordering .provider.dragging:hover{background:color-mix(in srgb,var(--cyan) 10%,#fff);border-color:var(--cyan)}
 html[data-theme=light] .provider.dropBefore::before,html[data-theme=light] .provider.dropAfter::after{background:var(--cyan);box-shadow:0 0 6px color-mix(in srgb,var(--cyan) 40%,transparent)}
+[data-theme=light] :is(.titlebar,.mini-bar) .councilBtn{background:#eff9ff;color:#005c73;border-color:#6aaec4}
+[data-theme=light] :is(.titlebar,.mini-bar) .councilBtn:hover{background:#d4eaf8;color:#004b5e;border-color:#006c85}
+[data-theme=light] :is(.titlebar,.mini-bar) .councilBtn:focus-visible{outline:2px solid #006c85;outline-offset:1px}
+[data-theme=light] .titlebar .win-sep{background:#b8cada}

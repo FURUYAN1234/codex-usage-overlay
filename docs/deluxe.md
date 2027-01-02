@@ -1,4 +1,4 @@
-# AI Usage デラックス v1.8.8　操作ガイド / Manual
+# AI Usage デラックス v1.8.9　操作ガイド / Manual
 
 ## はじめに / Getting started
 
@@ -30,9 +30,9 @@ Double-click the AI Usage EXE for Windows x64 and allow time for extraction. No 
 
 ### AI合議を開く / Open AI Council
 
-デラックスの「AI合議」を押します。初期選択はクラウドのみ。「全員」「クラウドのみ」「ローカルのみ」「解除」と個別のチェックで2つ以上を選びます。足りなければ各ツールにログインするか、ローカルモデルを起動して「再検出」。
+小型・標準・デラックスの「AI合議」で別窓を開きます。初期選択はクラウドのみ。「全員」「クラウドのみ」「ローカルのみ」「解除」と個別のチェックで2つ以上を選びます。足りなければ各ツールにログインするか、ローカルモデルを起動して「再検出」。
 
-In Deluxe, open AI Council. Only cloud AIs start selected. Use Select all, Cloud only, Local only, None or individual checkboxes to choose at least two. Sign in to the tools or start local models, then press Refresh if needed.
+Open AI Council in a separate window from Mini, Standard or Deluxe. Only cloud AIs start selected. Use Select all, Cloud only, Local only, None or individual checkboxes to choose at least two. Sign in to the tools or start local models, then press Refresh if needed.
 
 ### 質問と送信先 / Question and recipients
 

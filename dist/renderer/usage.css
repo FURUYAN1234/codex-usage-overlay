@@ -207,3 +207,16 @@ body.mini-mode #full-header,body.mini-mode #full-main,body.mini-mode #full-foote
 #discard{background:#6d93b725;color:inherit}
 #discard:hover{background:#6d93b743}
 .settingsWindow button:focus-visible,.settingsWindow select:focus-visible{outline:2px solid #368dbb;outline-offset:1px}
+
+/* AI合議ボタン（標準・小型共通） */
+.titlebar .councilBtn,.mini-bar .councilBtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #2f788f;border-radius:6px;background:#132c42;color:#70ecff;font:600 var(--tool-size,12px)/1.2 "Segoe UI","Yu Gothic UI",sans-serif;white-space:nowrap;flex-shrink:0}
+.titlebar .councilBtn{height:28px;padding:0 9px;font-size:12px}
+.mini-bar .councilBtn{height:2.55em;padding:.4em .72em;margin-right:auto}
+.titlebar .councilBtn:hover,.mini-bar .councilBtn:hover{background:#1b3d57;border-color:#66e3f3;color:#e8fbff}
+.titlebar .councilBtn:focus-visible,.mini-bar .councilBtn:focus-visible{outline:2px solid #ffda84;outline-offset:1px}
+.councilBtn svg{width:15px;height:15px;display:block;flex-shrink:0}
+.titlebar .win-sep{background:#2b425b}
+@media(max-width:560px){.mini-bar .commonBar{--tool-size:11px}.mini-bar .commonTool span{display:none}.mini-bar .commonTools{gap:3px}.mini-bar .modeBar button{padding-inline:.56em}.mini-bar .councilBtn{padding-inline:7px;gap:4px}}
+@media(max-width:495px){.titlebar .councilBtn{padding:0 7px;font-size:11.5px}}
+@media(max-width:440px){.mini-bar .commonBar{padding-inline:0;gap:3px}.mini-bar .modeBar button{font-size:10px;padding-inline:4px}.mini-bar .commonTools{gap:2px}.mini-bar .commonTools .commonTool{padding:3px;min-width:24px}.mini-bar .councilBtn{font-size:10px;height:26px;padding:0 5px}.mini-bar .councilBtn svg{display:none}}
+@media(max-width:365px){.mini-bar{padding-inline:4px}.mini-bar .modeBar{padding:2px;gap:1px}.mini-bar .modeBar button{font-size:9.5px;padding-inline:3px}.mini-bar .councilBtn{font-size:9.5px;height:24px;padding:0 4px}.mini-bar .commonTools .commonTool{padding:2px;min-width:22px;height:2.35em}}
